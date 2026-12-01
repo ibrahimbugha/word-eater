@@ -1,0 +1,146 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const makeDb = require('./db');
+const { ROOT, pageFor } = require('./game');
+const online = require('./online');
+
+function createApp(env, options = {}) {
+  const db = makeDb(env);
+  const ADMIN = env.ADMIN_PASSWORD || '';
+  if (ADMIN.length < 12) console.warn('ADMIN_PASSWORD is missing or shorter than 12 characters: the admin screen is off.');
+  const secure = env.NODE_ENV === 'production' ? '; Secure' : '';
+  const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+  const token = () => crypto.randomBytes(32).toString('hex');
+  const scrypt = (pass, salt) => new Promise((ok, no) => crypto.scrypt(pass, salt, 32, (e, k) => e ? no(e) : ok(k)));
+  const hash = async pass => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + (await scrypt(pass, salt)).toString('hex'); };
+  const verify = async (pass, stored) => { const [salt, key] = stored.split(':'); return crypto.timingSafeEqual(Buffer.from(key, 'hex'), await scrypt(pass, salt)); };
+  const same = (a, b) => crypto.timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
+
+  // wrong passwords: 8 tries per name, then wait 10 minutes
+  const fails = new Map();
+  const blocked = key => { const f = fails.get(key); return !!f && f.n >= 8 && Date.now() < f.until; };
+  const failed = key => {
+    if (fails.size > 5000) fails.clear();
+    const f = fails.get(key);
+    fails.set(key, f && Date.now() < f.until ? { n: f.n + 1, until: f.until } : { n: 1, until: Date.now() + 600000 });
+  };
+
+  const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p.length === 2));
+  const cookie = (name, value, age) => `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure}`;
+  const userFor = async req => {
+    const c = cookies(req);
+    if (!c.session || !c.device) return null;
+    const u = await db.bySession(sha(c.session));
+    return u && u.active && u.device === sha(c.device) ? u : null;
+  };
+  const adminSessions = new Map();
+  const isAdmin = req => adminSessions.get(sha(cookies(req).admin || '')) > Date.now();
+
+  const send = (res, status, body, type = 'application/json', headers = {}) => {
+    res.writeHead(status, { 'Content-Type': type + (/json|html|javascript/.test(type) ? '; charset=utf-8' : ''), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', ...headers });
+    res.end(type === 'application/json' ? JSON.stringify(body) : body);
+  };
+  const readJson = req => new Promise((ok, no) => {
+    if (!(req.headers['content-type'] || '').startsWith('application/json')) return no(new Error('bad request'));
+    let text = '';
+    req.on('data', d => { text += d; if (text.length > 4000) { no(new Error('too big')); req.destroy(); } });
+    req.on('end', () => { try { ok(JSON.parse(text) || {}); } catch (e) { no(new Error('bad request')); } });
+  });
+  const NAME = /^[a-z0-9_-]{3,20}$/;
+  const TYPES = { '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+
+  async function api(req, res, url) {
+    const body = await readJson(req);
+    if (url === '/api/login') {
+      const name = String(body.name || '').trim().toLowerCase(), pass = String(body.password || '').slice(0, 100);
+      if (blocked(name)) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
+      const user = NAME.test(name) ? await db.get(name) : null;
+      if (!user || !(await verify(pass, user.pass))) { failed(name); return send(res, 401, { error: 'The name or password is wrong.' }); }
+      if (!user.active) return send(res, 403, { error: 'This account is turned off. Ask the owner.' });
+      const device = /^[a-f0-9]{64}$/.test(cookies(req).device || '') ? cookies(req).device : token();
+      const session = token();
+      if (!(await db.claimDevice(name, sha(device), sha(session)))) return send(res, 403, { error: 'This account is locked to another device. Ask the owner to reset it.' });
+      fails.delete(name);
+      return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': [cookie('device', device, 31536000), cookie('session', session, 2592000)] });
+    }
+    if (url === '/api/logout') {
+      const user = await userFor(req);
+      if (user) await db.update(user.name, { session: null });
+      return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': cookie('session', '', 0) });
+    }
+    if (url === '/api/admin/login') {
+      if (blocked('#admin')) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
+      if (ADMIN.length < 12 || !same(String(body.password || ''), ADMIN)) { failed('#admin'); return send(res, 401, { error: 'Wrong admin password.' }); }
+      const session = token();
+      adminSessions.set(sha(session), Date.now() + 3600000);
+      return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': cookie('admin', session, 3600) });
+    }
+    if (!url.startsWith('/api/admin/')) return send(res, 404, { error: 'Not found' });
+    if (!isAdmin(req)) return send(res, 401, { error: 'Log in as admin.' });
+    const name = String(body.name || '').trim().toLowerCase();
+    if (url === '/api/admin/list') {
+      return send(res, 200, { accounts: (await db.list()).map(u => ({ name: u.name, full: u.full_game, online: u.online, active: u.active, locked: !!u.device })) });
+    }
+    if (url === '/api/admin/create') {
+      const pass = String(body.password || '');
+      if (!NAME.test(name)) return send(res, 400, { error: 'Nickname: 3 to 20 English letters, numbers, - or _.' });
+      if (pass.length < 6 || pass.length > 100) return send(res, 400, { error: 'Password: at least 6 characters.' });
+      // online play is an add-on: it always needs the full game
+      const full = !!body.full, extra = full && !!body.online;
+      if (!(await db.create(name, await hash(pass), full, extra))) return send(res, 409, { error: 'That nickname is taken.' });
+      return send(res, 200, { ok: true });
+    }
+    if (url === '/api/admin/change') {
+      const user = await db.get(name);
+      if (!user) return send(res, 404, { error: 'No such account.' });
+      const change = {};
+      if (body.action === 'full') Object.assign(change, user.full_game ? { full_game: false, online: false } : { full_game: true });
+      else if (body.action === 'online') { if (!user.full_game) return send(res, 400, { error: 'Unlock the full game first.' }); change.online = !user.online; }
+      else if (body.action === 'active') Object.assign(change, { active: !user.active, session: null });
+      else if (body.action === 'reset') Object.assign(change, { device: null, session: null });
+      else if (body.action === 'password') {
+        const pass = String(body.password || '');
+        if (pass.length < 6 || pass.length > 100) return send(res, 400, { error: 'Password: at least 6 characters.' });
+        Object.assign(change, { pass: await hash(pass), session: null });
+      } else return send(res, 400, { error: 'Unknown action.' });
+      await db.update(name, change);
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'Not found' });
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = req.url.split('?')[0];
+      if (url === '/health') return send(res, 200, { ok: true });
+      if (req.method === 'POST') return await api(req, res, url);
+      if (req.method !== 'GET') return send(res, 405, { error: 'Not allowed' });
+      if (url === '/') {
+        const u = await userFor(req);
+        return send(res, 200, pageFor({ user: u ? u.name : null, full: !!(u && u.full_game), online: !!(u && u.full_game && u.online) }), 'text/html');
+      }
+      if (url === '/admin') return send(res, 200, fs.readFileSync(path.join(__dirname, 'admin.html')), 'text/html');
+      if (url === '/shop.js' || url === '/admin.js') return send(res, 200, fs.readFileSync(path.join(__dirname, url.slice(1))), 'text/javascript');
+      if (/^\/(icon-(192|512)\.png|manifest\.webmanifest|fonts\/[a-z0-9-]+\.woff2)$/.test(url)) {
+        const file = path.join(ROOT, url);
+        if (fs.existsSync(file)) return send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)], { 'Cache-Control': 'public, max-age=86400' });
+      }
+      return send(res, 404, { error: 'Not found' });
+    } catch (e) {
+      const bad = e.message === 'bad request' || e.message === 'too big';
+      if (!bad) console.error(e.message);
+      if (!res.headersSent) send(res, bad ? 400 : 500, { error: bad ? 'Bad request' : 'Server problem. Try again.' });
+    }
+  });
+  online(server, userFor, options);
+  return { server, db };
+}
+
+if (require.main === module) {
+  const { server, db } = createApp(process.env);
+  db.init().then(() => server.listen(process.env.PORT || 3000, () => console.log('Word Eater server is running')))
+    .catch(e => { console.error('Database did not start:', e.message); process.exit(1); });
+}
+module.exports = createApp;

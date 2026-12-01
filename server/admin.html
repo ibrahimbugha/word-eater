@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Word Eater admin</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:560px;margin:auto;padding:16px;background:#f6ebd3;color:#1d1a2b}
+input,button{font:inherit;padding:10px;margin:4px 2px;border:1px solid #8d7a55;border-radius:8px}
+input:not([type=checkbox]){width:100%;box-sizing:border-box}
+button{background:#fff;cursor:pointer}
+section{background:#fff;border-radius:12px;padding:12px;margin:10px 0}
+label{display:inline-block;margin:6px 12px 6px 0}
+#msg{font-weight:600}
+</style>
+</head>
+<body>
+<h1>Admin</h1>
+<p id="msg" role="status"></p>
+<form id="enter"><input id="adminpass" type="password" placeholder="Admin password" aria-label="Admin password"><button>Log in</button></form>
+<div id="panel" hidden>
+  <section>
+    <h2>New account</h2>
+    <form id="create">
+      <input id="name" placeholder="Nickname (not a full name)" aria-label="Nickname" autocapitalize="off" autocomplete="off">
+      <input id="pass" placeholder="Password, 6 characters or more" aria-label="Password" autocomplete="off">
+      <label><input type="checkbox" id="full"> Full game</label><label><input type="checkbox" id="online"> Online (needs full game)</label>
+      <button>Create account</button>
+    </form>
+  </section>
+  <div id="list"></div>
+</div>
+<script src="/admin.js"></script>
+</body>
+</html>

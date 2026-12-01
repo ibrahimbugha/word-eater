@@ -1,0 +1,93 @@
+// Online match for two players. The server picks the questions, checks answers and decides who was first.
+const { WebSocketServer } = require('ws');
+const crypto = require('crypto');
+const { WORDS, match } = require('./game');
+
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function scramble(word) {
+  const letters = word.toUpperCase().replace(/[^A-Z]/g, '').split('');
+  let s;
+  do s = shuffle(letters).join(''); while (s === letters.join(''));
+  return s;
+}
+
+module.exports = function online(server, userFor, options = {}) {
+  const SECONDS = options.seconds || 30, PAUSE = options.pause || 3500, COUNT = options.count || 10;
+  const rooms = new Map();
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1000 });
+  const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
+  const all = (room, msg) => room.players.forEach(p => send(p, msg));
+  const scores = room => room.players.map(p => ({ name: p.user, score: p.score }));
+
+  function close(room, reason) {
+    clearTimeout(room.timer);
+    rooms.delete(room.code);
+    room.players.forEach(p => { p.room = null; if (reason) send(p, { type: 'ended', reason }); });
+  }
+  function ask(room) {
+    if (room.i >= room.questions.length) { all(room, { type: 'over', players: scores(room) }); return close(room); }
+    const w = room.questions[room.i], shuffled = room.i % 2 === 0;
+    room.open = true;
+    all(room, { type: 'question', n: room.i + 1, of: room.questions.length, kind: shuffled ? 'letters' : 'meaning', text: shuffled ? scramble(w.en) : w.ar, seconds: SECONDS, players: scores(room) });
+    room.timer = setTimeout(() => resolve(room, null), SECONDS * 1000);
+  }
+  function resolve(room, winner) {
+    if (!room.open) return;
+    room.open = false;
+    clearTimeout(room.timer);
+    if (winner) winner.score++;
+    const w = room.questions[room.i++];
+    all(room, { type: 'result', winner: winner ? winner.user : null, en: w.en, ar: w.ar, players: scores(room) });
+    room.timer = setTimeout(() => ask(room), PAUSE);
+  }
+  function leave(ws) {
+    const room = ws.room;
+    if (room) { room.players = room.players.filter(p => p !== ws); ws.room = null; close(room, 'The other player left.'); }
+  }
+
+  server.on('upgrade', async (req, socket, head) => {
+    try {
+      let from = '';
+      try { from = new URL(req.headers.origin).host; } catch (e) {}
+      const user = req.url === '/online' && from === req.headers.host ? await userFor(req) : null;
+      if (!user || !user.full_game || !user.online) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+      wss.handleUpgrade(req, socket, head, ws => { ws.user = user.name; ws.req = req; wss.emit('connection', ws); });
+    } catch (e) { socket.destroy(); }
+  });
+
+  wss.on('connection', ws => {
+    let recent = 0;
+    const limit = setInterval(() => recent = 0, 1000);
+    ws.on('close', () => { clearInterval(limit); leave(ws); });
+    ws.on('error', () => {});
+    ws.on('message', async raw => {
+      if (++recent > 8) return;
+      let m;
+      try { m = JSON.parse(raw); } catch (e) { return; }
+      if (!m || typeof m !== 'object') return;
+      // access can be turned off by the admin at any time
+      let user = null;
+      try { user = await userFor(ws.req); } catch (e) {}
+      if (!user || !user.online || !user.full_game) { leave(ws); ws.close(); return; }
+      if (m.type === 'create' && !ws.room) {
+        let code;
+        do code = String(crypto.randomInt(100000, 1000000)); while (rooms.has(code));
+        const room = { code, players: [ws], i: 0, open: false, questions: shuffle(WORDS).slice(0, COUNT) };
+        room.timer = setTimeout(() => close(room, 'Nobody joined. Make a new room.'), 10 * 60 * 1000);
+        ws.score = 0; ws.room = room; rooms.set(code, room);
+        send(ws, { type: 'room', code });
+      } else if (m.type === 'join' && !ws.room) {
+        const room = rooms.get(String(m.code));
+        if (!room || room.players.length !== 1) return send(ws, { type: 'error', text: 'No open room has that code.' });
+        if (room.players[0].user === ws.user) return send(ws, { type: 'error', text: 'Your friend needs their own account.' });
+        clearTimeout(room.timer);
+        ws.score = 0; ws.room = room; room.players.push(ws);
+        ask(room);
+      } else if (m.type === 'answer' && ws.room && ws.room.open && m.n === ws.room.i + 1) {
+        const w = match(String(m.text).slice(0, 60));
+        if (w && w.en === ws.room.questions[ws.room.i].en) resolve(ws.room, ws);
+        else send(ws, { type: 'wrong' });
+      }
+    });
+  });
+};
