@@ -20,23 +20,30 @@ function createApp(env, options = {}) {
   const verify = async (pass, stored) => { const [salt, key] = stored.split(':'); return crypto.timingSafeEqual(Buffer.from(key, 'hex'), await scrypt(pass, salt)); };
   const same = (a, b) => crypto.timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
 
-  // wrong passwords: 8 tries per name, then wait 10 minutes
+  // wrong passwords: 8 tries, then wait 10 minutes. Counted per visitor, so one person cannot block
+  // someone else's login; a higher total per name still stops guessing from many addresses.
   const fails = new Map();
-  const blocked = key => { const f = fails.get(key); return !!f && f.n >= 8 && Date.now() < f.until; };
-  const failed = key => {
+  const over = (key, max) => { const f = fails.get(key); return !!f && f.n >= max && Date.now() < f.until; };
+  // the last address in the list is the one added by the host, so a visitor cannot fake it
+  const visitor = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
+  const blocked = (req, name) => over(name + ' ' + visitor(req), 8) || over(name, 60);
+  const failed = (req, name) => { count(name + ' ' + visitor(req)); count(name); };
+  const count = key => {
     if (fails.size > 5000) fails.clear();
     const f = fails.get(key);
     fails.set(key, f && Date.now() < f.until ? { n: f.n + 1, until: f.until } : { n: 1, until: Date.now() + 600000 });
   };
 
   const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p.length === 2));
-  const cookie = (name, value, age) => `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure}`;
+  // Lax keeps players signed in when they open the game from a link in a chat app
+  const cookie = (name, value, age) => `${name}=${value}; Path=/; HttpOnly; SameSite=${name === 'admin' ? 'Strict' : 'Lax'}; Max-Age=${age}${secure}`;
   const userFor = async req => {
     const c = cookies(req);
     if (!c.session || !c.device) return null;
     const u = await db.bySession(sha(c.session));
     return u && u.active && u.device === sha(c.device) ? u : null;
   };
+  const accessOf = u => ({ user: u ? u.name : null, full: !!(u && u.full_game), online: !!(u && u.full_game && u.online) });
   const adminSessions = new Map();
   const isAdmin = req => adminSessions.get(sha(cookies(req).admin || '')) > Date.now();
 
@@ -58,14 +65,14 @@ function createApp(env, options = {}) {
     if (demoOnly && url === '/api/login') return send(res, 503, { error: 'Accounts are not open yet. You can play the free demo.' });
     if (url === '/api/login') {
       const name = String(body.name || '').trim().toLowerCase(), pass = String(body.password || '').slice(0, 100);
-      if (blocked(name)) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
+      if (blocked(req, name)) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
       const user = NAME.test(name) ? await db.get(name) : null;
-      if (!user || !(await verify(pass, user.pass))) { failed(name); return send(res, 401, { error: 'The name or password is wrong.' }); }
-      if (!user.active) return send(res, 403, { error: 'This account is turned off. Ask the owner.' });
+      if (!user || !(await verify(pass, user.pass))) { failed(req, name); return send(res, 401, { error: 'The name or password is wrong.' }); }
+      if (!user.active) return send(res, 403, { error: 'This account is locked. Ask the owner.' });
       const device = /^[a-f0-9]{64}$/.test(cookies(req).device || '') ? cookies(req).device : token();
       const session = token();
-      if (!(await db.claimDevice(name, sha(device), sha(session)))) return send(res, 403, { error: 'This account is locked to another device. Ask the owner to reset it.' });
-      fails.delete(name);
+      if (!(await db.claimDevice(name, sha(device), sha(session)))) return send(res, 403, { error: 'This account is used on another device. Ask the owner to reset it.' });
+      fails.delete(name + ' ' + visitor(req));
       return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': [cookie('device', device, 31536000), cookie('session', session, 2592000)] });
     }
     if (url === '/api/logout') {
@@ -74,8 +81,8 @@ function createApp(env, options = {}) {
       return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': cookie('session', '', 0) });
     }
     if (url === '/api/admin/login') {
-      if (blocked('#admin')) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
-      if (ADMIN.length < 12 || !same(String(body.password || ''), ADMIN)) { failed('#admin'); return send(res, 401, { error: 'Wrong admin password.' }); }
+      if (blocked(req, '#admin')) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });
+      if (ADMIN.length < 12 || !same(String(body.password || ''), ADMIN)) { failed(req, '#admin'); return send(res, 401, { error: 'Wrong admin password.' }); }
       const session = token();
       adminSessions.set(sha(session), Date.now() + 3600000);
       return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': cookie('admin', session, 3600) });
@@ -84,7 +91,7 @@ function createApp(env, options = {}) {
     if (!isAdmin(req)) return send(res, 401, { error: 'Log in as admin.' });
     const name = String(body.name || '').trim().toLowerCase();
     if (url === '/api/admin/list') {
-      return send(res, 200, { accounts: (await db.list()).map(u => ({ name: u.name, full: u.full_game, online: u.online, active: u.active, locked: !!u.device })) });
+      return send(res, 200, { accounts: (await db.list()).map(u => ({ name: u.name, full: u.full_game, online: u.online, active: u.active, device: !!u.device })) });
     }
     if (url === '/api/admin/create') {
       const pass = String(body.password || '');
@@ -100,7 +107,7 @@ function createApp(env, options = {}) {
       if (!user) return send(res, 404, { error: 'No such account.' });
       const change = {};
       if (body.action === 'full') Object.assign(change, user.full_game ? { full_game: false, online: false } : { full_game: true });
-      else if (body.action === 'online') { if (!user.full_game) return send(res, 400, { error: 'Unlock the full game first.' }); change.online = !user.online; }
+      else if (body.action === 'online') { if (!user.full_game) return send(res, 400, { error: 'Give the full game first.' }); change.online = !user.online; }
       else if (body.action === 'active') Object.assign(change, { active: !user.active, session: null });
       else if (body.action === 'reset') Object.assign(change, { device: null, session: null });
       else if (body.action === 'password') {
@@ -109,6 +116,10 @@ function createApp(env, options = {}) {
         Object.assign(change, { pass: await hash(pass), session: null });
       } else return send(res, 400, { error: 'Unknown action.' });
       await db.update(name, change);
+      // anything that takes access away also removes the player from an online game right now
+      if (change.session === null || change.full_game === false || change.online === false) {
+        live.kick(name, change.active === false ? 'Your account was locked. Ask the owner.' : 'Your account was changed. Reload the game.');
+      }
       return send(res, 200, { ok: true });
     }
     return send(res, 404, { error: 'Not found' });
@@ -120,9 +131,9 @@ function createApp(env, options = {}) {
       if (url === '/health') return send(res, 200, { ok: true });
       if (req.method === 'POST') return await api(req, res, url);
       if (req.method !== 'GET') return send(res, 405, { error: 'Not allowed' });
+      if (url === '/api/me') return send(res, 200, accessOf(await userFor(req)));
       if (url === '/') {
-        const u = await userFor(req);
-        return send(res, 200, pageFor({ user: u ? u.name : null, full: !!(u && u.full_game), online: !!(u && u.full_game && u.online) }), 'text/html');
+        return send(res, 200, pageFor(accessOf(await userFor(req))), 'text/html');
       }
       if (url === '/admin') return send(res, 200, fs.readFileSync(path.join(__dirname, 'admin.html')), 'text/html');
       if (url === '/shop.js' || url === '/admin.js') return send(res, 200, fs.readFileSync(path.join(__dirname, url.slice(1))), 'text/javascript');
@@ -137,7 +148,7 @@ function createApp(env, options = {}) {
       if (!res.headersSent) send(res, bad ? 400 : 500, { error: bad ? 'Bad request' : 'Server problem. Try again.' });
     }
   });
-  online(server, userFor, options);
+  const live = online(server, userFor, options);
   return { server, db };
 }
 

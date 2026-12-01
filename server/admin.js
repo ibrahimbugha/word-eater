@@ -8,15 +8,21 @@ async function post(url, body) {
 }
 async function load() {
   const r = await post('/api/admin/list');
-  if (r.error) return msg(r.error);
+  if (r.error) {
+    // the admin session ended (after an hour, or a server restart): show the login box again
+    el('enter').hidden = false;
+    el('panel').hidden = true;
+    return msg(r.error);
+  }
   el('enter').hidden = true;
   el('panel').hidden = false;
   el('list').replaceChildren(...r.accounts.map(u => {
     const box = document.createElement('section');
     const title = document.createElement('p');
-    title.textContent = `${u.name}: full game ${u.full ? 'yes' : 'no'}, online ${u.online ? 'yes' : 'no'}, ${u.active ? 'on' : 'turned off'}, ${u.locked ? 'locked to a device' : 'no device yet'}`;
+    title.textContent = `${u.name}: ${u.active ? '' : '🔒 LOCKED, '}full game ${u.full ? 'yes' : 'no'}, online ${u.online ? 'yes' : 'no'}, ${u.device ? 'device saved' : 'no device yet'}`;
+    if (!u.active) box.className = 'locked';
     box.append(title);
-    for (const [action, label] of [['full', u.full ? 'Lock full game' : 'Unlock full game'], ['online', u.online ? 'Lock online' : 'Unlock online'], ['reset', 'Reset device'], ['password', 'New password'], ['active', u.active ? 'Turn account off' : 'Turn account on']]) {
+    for (const [action, label] of [['active', u.active ? 'Lock account' : 'Unlock account'], ['full', u.full ? 'Remove full game' : 'Give full game'], ['online', u.online ? 'Remove online' : 'Give online'], ['reset', 'Reset device'], ['password', 'New password']]) {
       const b = document.createElement('button');
       b.textContent = label;
       b.onclick = async () => {

@@ -24,12 +24,15 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Change the CACHE name in sw.js whenever static files change.
 - The earlier server tests lived outside this repo, so a new chat may not have them.
 
+## Tested locally on 2026-12-01 (real server, Postgres, Chromium at phone size)
+Accounts, 11/28 words, second device refused, full online match, leaving, dead connection, account lock/unlock, device reset, restart, admin re-login, every offline game.
+Not tested: the live Neon accounts, real phones, Safari, voice, sound.
+
 ## Still to do
-1. Owner: reset the Neon database password and put the new DATABASE_URL into Render himself, without sending it in chat (not confirmed yet).
-2. Owner: later change ADMIN_PASSWORD in Render himself, to a random one that was never sent in chat.
-3. Test account creation and login on the live server (not tested yet): create test1 with Full game + Online.
-4. Before selling: demo shows 11 words; paid shows 28; a second device is refused; online works between two devices; phone and voice work (typing as backup); accounts stay after a restart; admin unlock/reset/turn off work.
-5. After tests pass: make the repo private, confirm Render still deploys, unpublish GitHub Pages (saved copies can remain). Then take payments.
+1. Owner: reset the Neon database password and put the new DATABASE_URL into Render himself (not confirmed yet).
+2. Owner: change ADMIN_PASSWORD in Render to one never sent in chat.
+3. On the live site: create test1 and test2 (Full game + Online), play online on two real phones, try voice and sound, lock and unlock one.
+4. After that: make the repo private, confirm Render still deploys, unpublish GitHub Pages. Then take payments.
 
 ## How to work with the owner
 Short, casual, mostly English. After each feature: a 3-5 line why and one quiz question. Commit and push after every change.

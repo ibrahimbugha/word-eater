@@ -55,7 +55,17 @@ module.exports = function online(server, userFor, options = {}) {
     } catch (e) { socket.destroy(); }
   });
 
+  // a ping keeps a quiet connection open and finds phones that dropped without saying goodbye
+  const beat = setInterval(() => wss.clients.forEach(ws => {
+    if (ws.alive === false) return ws.terminate();
+    ws.alive = false;
+    ws.ping();
+  }), options.beat || 20000);
+  server.on('close', () => clearInterval(beat));
+
   wss.on('connection', ws => {
+    ws.alive = true;
+    ws.on('pong', () => ws.alive = true);
     let recent = 0;
     const limit = setInterval(() => recent = 0, 1000);
     ws.on('close', () => { clearInterval(limit); leave(ws); });
@@ -67,7 +77,10 @@ module.exports = function online(server, userFor, options = {}) {
       if (!m || typeof m !== 'object') return;
       // access can be turned off by the admin at any time
       let user = null;
-      try { user = await userFor(ws.req); } catch (e) {}
+      try { user = await userFor(ws.req); }
+      catch (e) { console.error(e.message); return send(ws, { type: 'error', text: 'Server problem. Try again.' }); }
+      // the player may have gone while we were checking
+      if (ws.readyState !== 1) return;
       if (!user || !user.online || !user.full_game) { leave(ws); ws.close(); return; }
       if (m.type === 'create' && !ws.room) {
         let code;
@@ -90,4 +103,15 @@ module.exports = function online(server, userFor, options = {}) {
       }
     });
   });
+
+  return {
+    kick(name, reason) {
+      wss.clients.forEach(ws => {
+        if (ws.user !== name) return;
+        send(ws, { type: 'ended', reason });
+        leave(ws);
+        ws.close();
+      });
+    }
+  };
 };

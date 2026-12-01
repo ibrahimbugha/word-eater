@@ -14,3 +14,6 @@ Environment variables (set them in the Render dashboard, never in the code):
 - `DEMO_ONLY`: set to `1` to run only the free demo before there is a database. It is ignored once `DATABASE_URL` is set.
 
 The admin screen is at `/admin`.
+
+- **Lock account:** the player is removed from online play at once, can't log in, and an open game page drops to the demo within about a minute. **Unlock account** brings it back (they log in again).
+- **Reset device:** lets the player log in on a new phone or browser.

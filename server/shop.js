@@ -101,7 +101,7 @@
       else if (m.type === 'question') {
         n = m.n;
         show(`${board(m.players)}<p class="dim">Question ${Number(m.n)} of ${Number(m.of)}</p><div class="card">${m.kind === 'letters' ? tiles(esc(m.text)) : `<div class="ar">${esc(m.text)}</div>`}<div id="time"></div></div>
-          <form id="f"><input id="a" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type, press Enter"></form><p id="msg" role="status"></p>`);
+          <form id="f"><input id="a" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer"><button class="go">Send</button></form><p id="msg" role="status"></p>`);
         el('f').onsubmit = ev => { ev.preventDefault(); if (el('a').value.trim()) tell({ type: 'answer', n, text: el('a').value }); el('a').value = ''; };
         el('a').focus();
         countdown(m.seconds, () => {});
@@ -120,5 +120,17 @@
       } else if (m.type === 'ended') { socket = null; ws.close(); ended(m.reason); }
     };
   }
+  // if the owner locks or changes this account, an open page picks it up
+  async function checkAccess() {
+    if (!A.user || document.hidden) return;
+    try {
+      const r = await fetch('/api/me', { cache: 'no-store' });
+      if (!r.ok) return;
+      const now = await r.json();
+      if (now.user !== A.user || now.full !== A.full || now.online !== A.online) location.reload();
+    } catch (e) {}
+  }
+  setInterval(checkAccess, 60000);
+  document.addEventListener('visibilitychange', checkAccess);
   render();
 })();
