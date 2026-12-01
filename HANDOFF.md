@@ -47,6 +47,8 @@ Not tested: the live Neon accounts, real phones, Safari, voice, sound.
 
 Also tested after the Arabic update: Arabic default, English switch, 5-word demo, Pro reminders.
 
+Tested after the 5 new features and team mode (local copy, all suites passed): streak across days, Hard Words, Practice competition, photo layout at 320 to 900 px, rooms of up to 6 browser windows including 3 vs 3. Last pushed code: 08fe3b6, Render deploy live. Still untested: real phones, Safari, voice, sound.
+
 ## Still to do
 1. Owner: reset the Neon database password and put the new DATABASE_URL into Render himself (not confirmed yet).
 2. Owner: change ADMIN_PASSWORD in Render to one never sent in chat.
@@ -54,4 +56,5 @@ Also tested after the Arabic update: Arabic default, English switch, 5-word demo
 4. After that: make the repo private, confirm Render still deploys, unpublish GitHub Pages. Then take payments.
 
 ## How to work with the owner
+A message that starts with 1, 2, 3 or 4 means code only (unless it is answering a numbered list).
 Short, casual, mostly English. After each feature: a 3-5 line why and one quiz question. Commit and push after every change.
