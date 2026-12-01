@@ -651,18 +651,38 @@ function buzzerGame() {
   intro();
 }
 
-// marks each letter of the right spelling: green if the player had it, red if not
+// two rows: what the player typed, then the right spelling. Green letters match;
+// red ones are wrong or extra (first row) or missed (second row)
 function compare(typedText, word) {
   const a = clean(typedText), b = clean(word);
   // longest shared letters in order, so one missing letter does not turn the rest red
   const d = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) d[i][j] = a[i] === b[j] ? d[i+1][j+1] + 1 : Math.max(d[i+1][j], d[i][j+1]);
-  const good = new Set();
+  const used = new Set(), good = new Set();
   for (let i = 0, j = 0; i < a.length && j < b.length;) {
-    if (a[i] === b[j]) { good.add(j); i++; j++; } else if (d[i+1][j] >= d[i][j+1]) i++; else j++;
+    if (a[i] === b[j]) { used.add(i++); good.add(j++); } else if (d[i+1][j] >= d[i][j+1]) i++; else j++;
   }
-  let n = 0;
-  return `<div class="letters" dir="ltr">${[...word].map(c => /[a-z]/i.test(c) ? `<span class="${good.has(n++) ? 'hit' : 'miss'}">${c}</span>` : `<span>${c}</span>`).join('')}</div>`;
+  const row = (text, hits) => { let n = 0; return `<div class="letters" dir="ltr">${[...text].map(c => /[a-z]/i.test(c) ? `<span class="${hits.has(n++) ? 'hit' : 'miss'}">${c}</span>` : `<span>${c}</span>`).join('')}</div>`; };
+  if (a === b) return row(word, good);
+  // only letters go back on screen, so typed text can never become page code
+  return `<small>${T('كتبت:', 'You typed:')}</small>${row(a, used)}<small>${T('الصحيح:', 'Correct:')}</small>${row(word, good)}`;
+}
+
+// wrong spellings that look like the common mistakes: swapped, missing, doubled or wrong letters
+function misspell(word) {
+  const out = new Set(), put = (i, cut, add) => out.add(word.slice(0, i) + add + word.slice(i + cut));
+  const LOOKALIKE = { a: 'e', e: 'ia', i: 'e', o: 'au', u: 'o', c: 's', s: 'cz' };
+  for (let i = 1; i < word.length; i++) {
+    const c = word[i];
+    if (!/[a-z]/.test(c)) continue;
+    if (/[a-z]/.test(word[i - 1]) && word[i - 1].toLowerCase() !== c) { if (i > 1) put(i - 1, 2, c + word[i - 1]); }
+    if (c === word[i - 1]) put(i, 1, '');
+    else if (!'aeiouy'.includes(c)) put(i, 0, c);
+    if ('aeiou'.includes(c)) put(i, 1, '');
+    for (const x of LOOKALIKE[c] || '') put(i, 1, x);
+  }
+  const real = new Set(WORDS.map(w => clean(w.en)));
+  return shuffle([...out].filter(x => !real.has(clean(x)) && clean(x) !== clean(word))).slice(0, 3);
 }
 
 const GAMES = {
@@ -700,8 +720,8 @@ const GAMES = {
         mark(exact);
         grade(w, exact);
         const verdict = exact ? T('ممتاز! كتابتك صحيحة تماماً 🌟', 'Excellent! Spelled perfectly 🌟')
-          : isRight(text, w) ? T('قريبة جداً! انتبه للحروف الحمراء.', 'Very close! Look at the red letters.')
-          : T('لا بأس، هكذا تُكتب. الحروف الحمراء هي التي فاتتك.', 'That’s okay. Red letters are the ones you missed.');
+          : isRight(text, w) ? T('قريبة جداً! قارن الحروف الحمراء.', 'Very close! Compare the red letters.')
+          : T('لا بأس، قارن كتابتك بالصحيحة.', 'That’s okay. Compare your spelling with the right one.');
         show(`${header()}${bubble(`<p>${verdict}</p>${compare(text, w.en)}<div class="ar">${w.ar}</div>`)}
           ${exact ? '' : `<button id="retry">${T('🔁 حاول مجدداً', 'Try again')}</button>`}<button class="go" id="n">${T('الكلمة التالية', 'Next word')}</button>`);
         if (!exact) $('retry').onclick = () => test(w);
@@ -741,22 +761,26 @@ const GAMES = {
         }
         if (lv < 3) {
           const opts = shuffle([w, ...shuffle(pool().filter(x => x !== w)).slice(0, 3)]);
-          // 1: English to Arabic, 2: Arabic to English, 3: picture to English
-          const ask = lv === 0 ? `<div class="big">${w.en}</div>` : lv === 1 ? `<div class="ar">${w.ar}</div>`
-            : `<p>${T('أي كلمة تناسب هذه الصورة؟', 'Which word matches this picture?')}</p><div style="font-size:3.5rem">${w.pic}</div>`;
+          // 1: English to Arabic, 2: Arabic to English, 3: pick the right spelling
+          const ask = lv === 0 ? `<div class="big" dir="ltr">${w.en}</div><p>${T('ما معناها؟', 'What does it mean?')}</p>`
+            : lv === 1 ? `<div class="ar">${w.ar}</div><p>${T('ما الكلمة؟', 'Which word is it?')}</p>`
+            : `<div class="ar">${w.ar} ${w.pic}</div><p>${T('أي كتابة هي الصحيحة؟', 'Which spelling is right?')}</p>`;
+          const choices = lv === 2 ? shuffle([w.en, ...misspell(w.en)]).map(text => ({ text, right: text === w.en }))
+            : opts.map(o => ({ text: lv === 0 ? o.ar : o.en, right: o === w }));
           show(`${head}<div class="card">${ask}</div><div class="opts" id="o"></div><p id="msg" role="status"></p>`);
           let done = false;
-          opts.forEach(o => {
+          choices.forEach(o => {
             const b = document.createElement('button');
-            b.textContent = lv === 0 ? o.ar : o.en;
+            b.textContent = o.text;
+            if (lv > 0) b.dir = 'ltr';
             b.onclick = () => {
               if (done) return; done = true;
-              b.className = o === w ? 'ok' : 'bad';
-              b.textContent += o === w ? ' ✓' : ' ✗';
-              mark(o === w);
-              $('msg').textContent = `${w.en} = ${w.ar}`;
+              b.className = o.right ? 'ok' : 'bad';
+              b.textContent += o.right ? ' ✓' : ' ✗';
+              mark(o.right);
+              $('msg').innerHTML = `${ltr(w.en)} = ${w.ar}`;
               speak(w.en);
-              later(() => answer(o === w), o === w ? 700 : 2000);
+              later(() => answer(o.right), o.right ? 700 : 2500);
             };
             $('o').append(b);
           });
@@ -766,16 +790,25 @@ const GAMES = {
         const ask = `<div class="ar">${w.ar}</div><div style="font-size:2.5rem">${w.pic}</div>`;
         show(`${head}<div class="card">${ask}</div><form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب الكلمة بالإنكليزية', 'Type the word')}"><button class="go">${T('تحقّق', 'Check')}</button></form><p id="msg" role="status"></p>`);
         $('a').focus();
-        let done = false;
+        let done = false, wrong = false;
         $('f').onsubmit = e => {
           e.preventDefault();
           const text = $('a').value;
           if (done || !text.trim()) return;
-          done = true;
-          const ok = isRight(text, w);
+          // only the exact spelling counts (capitals and the dash do not matter)
+          const ok = clean(text) === clean(w.en);
           mark(ok);
-          $('msg').textContent = ok ? spelled(text, w) : T('❌ الإجابة: ', '❌ It was: ') + w.en;
-          later(() => answer(ok), ok && clean(text) === clean(w.en) ? 700 : 2500);
+          if (ok) {
+            done = true;
+            $('msg').textContent = wrong ? T('✅ صحيح! سنعيدها بعد قليل لتثبت.', '✅ Right! It will come back soon.') : T('✅ صحيح!', '✅ Correct!');
+            later(() => answer(!wrong), wrong ? 1600 : 700);
+            return;
+          }
+          wrong = true;
+          $('msg').innerHTML = `<p>${T('❌ انتبه للحروف الحمراء، ثم اكتبها صحيحة:', '❌ Look at the red letters, then type it correctly:')}</p>${compare(text, w.en)}`;
+          $('a').value = '';
+          $('a').focus();
+          speak(w.en);
         };
       };
       step();
