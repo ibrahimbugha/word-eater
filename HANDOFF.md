@@ -29,6 +29,9 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Change the CACHE name in sw.js whenever static files change.
 - The earlier server tests lived outside this repo, so a new chat may not have them.
 
+## Teacher (beta)
+A built-in rule-based teacher (GAMES.Teacher in index.html), open to demo and Pro. It is not an AI model. The owner asked for Gemini; it was not added because the Gemini API terms (effective 2026-03-23) forbid apps likely to be used by under-18s, and Syria is not on Google's available-regions list.
+
 ## Tested locally on 2026-12-01 (real server, Postgres, Chromium at phone size)
 Accounts, 11/28 words, second device refused, full online match, leaving, dead connection, account lock/unlock, device reset, restart, admin re-login, every offline game.
 Not tested: the live Neon accounts, real phones, Safari, voice, sound.

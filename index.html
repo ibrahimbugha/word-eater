@@ -90,6 +90,11 @@ progress{width:80%;height:14px;accent-color:#17683f}
 .confetti{position:fixed;top:-20px;z-index:20;pointer-events:none;animation:fall 2.2s ease-in forwards}
 @keyframes fall{to{translate:0 105vh;rotate:540deg;opacity:.2}}
 @media (prefers-reduced-motion:reduce){.name .tile,.card{animation:none}.confetti{display:none}}
+.myprogress{background:var(--panel);border-radius:14px;padding:8px 12px;margin:6px 0 4px;font-weight:600}.myprogress progress{width:100%;display:block;margin-top:4px}
+.teacher .face{display:block;font-size:3rem;line-height:1.2}.teacher .card{margin-top:4px}
+.letters{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;font:800 1.8rem/1.4 'Baloo Bhaijaan 2',system-ui,sans-serif}
+.letters span{min-width:1.1em;border-radius:6px;padding:0 3px}.letters .hit{background:#17683f;color:#fff}.letters .miss{background:#9c2c27;color:#fff;text-decoration:underline}
+button:active{scale:.97}button:disabled{opacity:.55;cursor:wait}
 </style>
 </head>
 <body>
@@ -315,7 +320,7 @@ function heard(text) {
 function addMic() {
   const input = $('a');
   // spelling steps in Learn stay typed, so you practise writing the word
-  if (!input || mode === 'Learn' || input.disabled || $('mic') || $('nomic')) return;
+  if (!input || mode === 'Learn' || mode === 'Teacher' || input.disabled || $('mic') || $('nomic')) return;
   if (!mic) {
     if (micMissing) $('f').insertAdjacentHTML('afterend', `<p id="nomic">${T('الإجابة بالصوت لا تعمل في هذا المتصفح. جرّب كروم، أو اكتب إجابتك.', "Voice answers don't work in this browser. Try Chrome. You can still type.")}</p>`);
     return;
@@ -353,8 +358,8 @@ let run = 0; // changes on every screen switch, so old delayed actions are ignor
 const later = (fn, ms) => { const id = run; setTimeout(() => { if (id === run) fn(); }, ms); };
 
 // [Arabic, English]
-const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'] };
-const ABOUT = { Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'] };
+const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'] };
+const ABOUT = { Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'], Teacher: ['🧑‍🏫', 'ميزة تجريبية: يشرح ويصحّح لك', 'Beta: explains and corrects you'] };
 const tiles = text => `<div class="tiles" role="img" style="--n:${text.length}" aria-label="${text}">${[...text].map(c => `<span class="tile" aria-hidden="true">${c}</span>`).join('')}</div>`;
 const go = m => { mode = m; render(); window.scrollTo(0, 0); };
 
@@ -377,13 +382,15 @@ function render() {
   if (pool().length < MIN) { show(`<div class="card"><p>${T(`شغّل ${MIN} كلمات على الأقل لتلعب.`, `Turn on at least ${MIN} words to play.`)}</p></div><button class="go" id="open">${T('افتح قائمة الكلمات', 'Open word list')}</button>`); $('open').onclick = () => go('List'); return; }
   GAMES[mode]();
 }
+const known = () => WORDS.filter(w => progress[w.en] && progress[w.en].lv === 4).length;
 const menuButton = (m, cls, icon, title, text) => `<button class="${cls}" data-m="${m}"><span class="ico" aria-hidden="true">${icon}</span><span class="txt"><b>${title}</b><small>${text}</small></span></button>`;
 function home() {
   show(`<h1 class="name" aria-label="Word Eater"><span aria-hidden="true">${tiles('WORD')}${tiles('EATER')}</span></h1>
-    <p class="tagline">${T('احفظ الكلمات وأنت تلعب 😋', 'Learn the words while you play 😋')}</p><div class="menu">
+    <p class="tagline">${T('احفظ الكلمات وأنت تلعب 😋', 'Learn the words while you play 😋')}</p>
+    <div class="myprogress"><span>${T(`⭐ تقدّمك: أتقنت ${known()} من ${WORDS.length}`, `⭐ Your progress: ${known()} of ${WORDS.length} mastered`)}</span><progress aria-label="${T('الكلمات المتقنة', 'Mastered words')}" max="${WORDS.length}" value="${known()}"></progress></div><div class="menu">
     ${menuButton('Learn', 'c1', '🧠', T(...TITLES.Learn), T('ابدأ من هنا', 'Start here'))}
     ${menuButton('Match', 'c2', '⚔️', T(...TITLES.Match), T('تحدَّ الكمبيوتر أو أصحابك', 'Play against the computer or friends'))}
-    <div class="grid">${Object.keys(ABOUT).map((m, i) => menuButton(m, 'g' + i, ABOUT[m][0], T(...TITLES[m]), T(ABOUT[m][1], ABOUT[m][2]))).join('')}
+    <div class="grid">${Object.keys(ABOUT).map((m, i) => menuButton(m, 'g' + (i % 6), ABOUT[m][0], T(...TITLES[m]), T(ABOUT[m][1], ABOUT[m][2]))).join('')}
     ${menuButton('List', 'g5', '📋', T(...TITLES.List), T(`${pool().length} من ${WORDS.length} كلمة مفعّلة`, `${pool().length} of ${WORDS.length} words are on`))}</div></div>
     <button id="lang" lang="${T('en', 'ar')}">🌐 ${T('English', 'العربية')}</button>`);
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => go(b.dataset.m));
@@ -630,7 +637,66 @@ function buzzerGame() {
   intro();
 }
 
+// marks each letter of the right spelling: green if the player had it, red if not
+function compare(typedText, word) {
+  const a = clean(typedText), b = clean(word);
+  // longest shared letters in order, so one missing letter does not turn the rest red
+  const d = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) d[i][j] = a[i] === b[j] ? d[i+1][j+1] + 1 : Math.max(d[i+1][j], d[i][j+1]);
+  const good = new Set();
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) { good.add(j); i++; j++; } else if (d[i+1][j] >= d[i][j+1]) i++; else j++;
+  }
+  let n = 0;
+  return `<div class="letters" dir="ltr">${[...word].map(c => /[a-z]/i.test(c) ? `<span class="${good.has(n++) ? 'hit' : 'miss'}">${c}</span>` : `<span>${c}</span>`).join('')}</div>`;
+}
+
 const GAMES = {
+  // beta: a built-in teacher that follows fixed rules. It uses no AI service and sends nothing anywhere.
+  Teacher() {
+    // weakest words first
+    const queue = shuffle(pool()).sort((a, b) => stat(a).lv - stat(b).lv || stat(b).miss - stat(a).miss);
+    let i = 0;
+    const header = () => `<p class="dim">🧪 ${T('ميزة تجريبية · معلّم داخل اللعبة', 'Beta · a built-in teacher')} · ${ltr(`${i + 1}/${queue.length}`)}</p>`;
+    const bubble = html => `<div class="teacher"><span class="face" aria-hidden="true">🧑‍🏫</span><div class="card">${html}</div></div>`;
+    const next = () => { i = (i + 1) % queue.length; explain(); };
+    const explain = () => {
+      const w = queue[i];
+      const why = stat(w).miss ? T('أخطأت في هذه الكلمة من قبل، فلنراجعها معاً.', 'You missed this one before, so let’s review it.') : T('لنتعلّم هذه الكلمة.', 'Let’s learn this word.');
+      show(`${header()}${bubble(`<p>${why}</p><div class="big" dir="ltr">${w.en}</div><div class="ar">${w.ar} ${w.pic}</div><p dir="ltr">${SENTENCE[w.en].replace('___', '<b>' + w.en.toLowerCase() + '</b>')}</p><p id="tip" role="status"></p>`)}
+        <button id="say">${T('🔊 اسمعها', 'Listen')}</button><button id="hint">${T('💡 كيف أحفظها؟', 'How do I remember it?')}</button><button class="go" id="try">${T('✍️ اختبرني', 'Test me')}</button><button id="skip">${T('كلمة أخرى', 'Another word')}</button>`);
+      $('say').onclick = () => speak(w.en);
+      $('hint').onclick = () => {
+        const parts = clean(w.en).toUpperCase().match(/.{1,3}/g).join(' · ');
+        $('tip').innerHTML = T(`قسّمها: ${ltr(parts)}<br>عدد حروفها ${clean(w.en).length}. انظر إليها، غطِّها، اكتبها، ثم تأكّد.`, `Split it: ${parts}<br>It has ${clean(w.en).length} letters. Look, cover, write, check.`);
+      };
+      $('try').onclick = () => test(w);
+      $('skip').onclick = next;
+    };
+    const test = w => {
+      show(`${header()}${bubble(`<p>${T('اكتب بالإنكليزية الكلمة التي معناها:', 'Write the English word that means:')}</p><div class="ar">${w.ar}</div><div style="font-size:2.5rem">${w.pic}</div>`)}
+        <form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب الكلمة بالإنكليزية', 'Type the word')}"><button class="go">${T('تحقّق', 'Check')}</button></form><button id="back2">${T('أرني الكلمة مجدداً', 'Show me again')}</button>`);
+      $('a').focus();
+      $('back2').onclick = explain;
+      $('f').onsubmit = e => {
+        e.preventDefault();
+        const text = $('a').value;
+        if (!text.trim()) return;
+        const exact = clean(text) === clean(w.en);
+        mark(exact);
+        grade(w, exact);
+        const verdict = exact ? T('ممتاز! كتابتك صحيحة تماماً 🌟', 'Excellent! Spelled perfectly 🌟')
+          : isRight(text, w) ? T('قريبة جداً! انتبه للحروف الحمراء.', 'Very close! Look at the red letters.')
+          : T('لا بأس، هكذا تُكتب. الحروف الحمراء هي التي فاتتك.', 'That’s okay. Red letters are the ones you missed.');
+        show(`${header()}${bubble(`<p>${verdict}</p>${compare(text, w.en)}<div class="ar">${w.ar}</div>`)}
+          ${exact ? '' : `<button id="retry">${T('🔁 حاول مجدداً', 'Try again')}</button>`}<button class="go" id="n">${T('الكلمة التالية', 'Next word')}</button>`);
+        if (!exact) $('retry').onclick = () => test(w);
+        $('n').onclick = next;
+        speak(w.en);
+      };
+    };
+    explain();
+  },
   Learn() {
     const DAY = 864e5;
     // a mastered word not seen for a day needs one more typed review

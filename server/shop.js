@@ -1,7 +1,7 @@
 // Added only by the server: login, prices, locked features and online play.
 (() => {
   const A = window.ACCESS;
-  const FREE = ['Learn', 'Flashcards', 'Unscramble', 'Match', 'List', 'Prices', 'Login'];
+  const FREE = ['Teacher', 'Learn', 'Flashcards', 'Unscramble', 'Match', 'List', 'Prices', 'Login'];
   const el = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (url, body) => {
@@ -137,12 +137,20 @@
     if (A.user) el('re').onclick = () => location.reload(); else el('in').onclick = () => go('Login');
   }
   function login() {
-    show(`<form id="login"><input id="name" aria-label="${T('اسم الحساب', 'Nickname')}" placeholder="${T('اسم الحساب', 'Nickname')}" autocomplete="username" autocapitalize="off"><input id="pass" type="password" aria-label="${T('كلمة السر', 'Password')}" placeholder="${T('كلمة السر', 'Password')}" autocomplete="current-password"><button class="go">${T('دخول', 'Log in')}</button></form>
+    show(`<form id="login"><input id="name" aria-label="${T('اسم الحساب', 'Nickname')}" placeholder="${T('اسم الحساب', 'Nickname')}" autocomplete="username" autocapitalize="off"><input id="pass" type="password" aria-label="${T('كلمة السر', 'Password')}" placeholder="${T('كلمة السر', 'Password')}" autocomplete="current-password"><button class="go" id="enterbtn">${T('دخول', 'Log in')}</button><button type="button" id="peek">${T('👁️ أظهر كلمة السر', '👁️ Show password')}</button></form>
       <p id="msg" role="status"></p><p>${T('حسابك يعمل على جهاز ومتصفح واحد. سجّل الدخول على جهازك أنت فقط.', 'Your account works on one device and browser. Log in only on your own device.')}</p>`);
+    el('peek').onclick = () => {
+      const hidden = el('pass').type === 'password';
+      el('pass').type = hidden ? 'text' : 'password';
+      el('peek').textContent = hidden ? T('🙈 أخفِ كلمة السر', '🙈 Hide password') : T('👁️ أظهر كلمة السر', '👁️ Show password');
+    };
     el('login').onsubmit = async e => {
       e.preventDefault();
       el('msg').textContent = T('جارٍ الاتصال. قد تستغرق المرة الأولى دقيقة.', 'Connecting. The first time can take about a minute.');
+      const send = el('enterbtn');
+      send.disabled = true;
       const r = await post('/api/login', { name: el('name').value, password: el('pass').value });
+      send.disabled = false;
       if (r.ok) location.reload(); else if (el('msg')) el('msg').textContent = told(r.error || 'Server problem. Try again.');
     };
   }
@@ -165,7 +173,11 @@
     ws.onclose = () => { if (socket === ws) { socket = null; if (!el('again')) ended(T('انقطع الاتصال. تأكد من الإنترنت ومن حسابك.', 'The connection closed. Check your internet and account.')); } };
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
-      if (m.type === 'room') show(`<div class="card"><p>${T('أعطِ صاحبك هذا الرمز', 'Tell your friend this code')}</p><div class="big">${esc(m.code)}</div></div><p id="note" role="status">${T('بانتظار صاحبك…', 'Waiting for your friend…')}</p>`);
+      if (m.type === 'room') show(`<div class="card"><p>${T('أعطِ صاحبك هذا الرمز', 'Tell your friend this code')}</p><div class="big">${esc(m.code)}</div></div><button class="go" id="copy">${T('📋 انسخ الرمز', 'Copy the code')}</button><p id="note" role="status">${T('بانتظار صاحبك…', 'Waiting for your friend…')}</p>`);
+      if (m.type === 'room') el('copy').onclick = async () => {
+        try { await navigator.clipboard.writeText(String(m.code)); el('copy').textContent = T('✅ تم النسخ', '✅ Copied'); }
+        catch (e) { el('copy').textContent = T('انسخ الرمز يدوياً', 'Copy it by hand'); }
+      };
       else if (m.type === 'error') note(told(m.text));
       else if (m.type === 'question') {
         n = m.n;
@@ -202,7 +214,7 @@
   document.head.insertAdjacentHTML('beforeend', `<style>
 .menu .pro{background:linear-gradient(120deg,#fff0b8,#ffc93c,#ff9f43);color:#1d1a2b;animation:glow 1.8s ease-in-out infinite alternate}
 @keyframes glow{to{box-shadow:0 5px 0 #8d6420,0 0 24px #ffc93c}}
-#probar{position:fixed;inset-inline:8px;bottom:8px;max-width:504px;margin:auto;z-index:5;background:linear-gradient(120deg,#ffd76a,#ff9f43);color:#1d1a2b;box-shadow:0 6px 18px #000a}
+#probar{position:fixed;inset-inline:8px;bottom:8px;max-width:504px;margin:auto;z-index:5;background:linear-gradient(120deg,#ffd76a,#ff9f43);color:#1d1a2b;box-shadow:0 6px 18px #000a;font-size:.85rem;line-height:1.35;padding:6px 8px;min-height:0}
 body:has(#probar) main{padding-bottom:110px}
 #propop{max-width:min(360px,calc(100vw - 32px));border:0;border-radius:22px;padding:22px 18px;text-align:center;background:#fff7e0;color:#1d1a2b;box-shadow:0 20px 60px #000c}
 #propop::backdrop{background:#000a}#propop .crown{font-size:3.4rem}#propop button{display:block;width:100%;margin:8px 0}#propop #later{background:#0001;color:#1d1a2b;box-shadow:none}
