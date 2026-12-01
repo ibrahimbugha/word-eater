@@ -29,6 +29,9 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Change the CACHE name in sw.js whenever static files change.
 - The earlier server tests lived outside this repo, so a new chat may not have them.
 
+## Learn and rule examples
+Learn has 4 steps per word: three multiple-choice (English to Arabic, Arabic to English, picture to English), then typing the whole word. The owner does not want fill-in-the-blank. "Examples" (Pro) lists the words for each starts-with / ends-with / contains rule and can start a Word Hunt on that rule.
+
 ## Teacher (beta)
 A built-in rule-based teacher (GAMES.Teacher in index.html), open to demo and Pro. It is not an AI model. The owner asked for Gemini; it was not added because the Gemini API terms (effective 2026-03-23) forbid apps likely to be used by under-18s, and Syria is not on Google's available-regions list.
 

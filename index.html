@@ -81,7 +81,7 @@ progress{width:80%;height:14px;accent-color:#17683f}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .menu .grid button{flex-direction:column;justify-content:center;gap:6px;margin:0;padding:14px 8px;text-align:center}
 .menu .grid b{font-size:1.1rem}.menu .grid small{font-size:.78rem}
-.g0{background:linear-gradient(135deg,#7b5cd6,#46308f)}.g1{background:linear-gradient(135deg,#1f9d8a,#0f5f58)}.g2{background:linear-gradient(135deg,#e0703a,#99401a)}.g3{background:linear-gradient(135deg,#3f9b4f,#1f5f2c)}.g4{background:linear-gradient(135deg,#c2528f,#7c2a58)}.g5{background:linear-gradient(135deg,#5a6b8c,#303c57)}
+.g6{background:linear-gradient(135deg,#b8862b,#6e4f12)}.g0{background:linear-gradient(135deg,#7b5cd6,#46308f)}.g1{background:linear-gradient(135deg,#1f9d8a,#0f5f58)}.g2{background:linear-gradient(135deg,#e0703a,#99401a)}.g3{background:linear-gradient(135deg,#3f9b4f,#1f5f2c)}.g4{background:linear-gradient(135deg,#c2528f,#7c2a58)}.g5{background:linear-gradient(135deg,#5a6b8c,#303c57)}
 .badge{display:inline-block;background:#1d1a2b;color:#ffd76a;border-radius:99px;font-size:.72rem;font-weight:600;padding:2px 9px;white-space:nowrap}
 .name .tile{animation:drop .5s backwards}.name .tile:nth-child(2){animation-delay:.07s}.name .tile:nth-child(3){animation-delay:.14s}.name .tile:nth-child(4){animation-delay:.21s}.name .tile:nth-child(5){animation-delay:.28s}
 @keyframes drop{from{opacity:0;translate:0 -22px}}
@@ -95,6 +95,10 @@ progress{width:80%;height:14px;accent-color:#17683f}
 .letters{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;font:800 1.8rem/1.4 'Baloo Bhaijaan 2',system-ui,sans-serif}
 .letters span{min-width:1.1em;border-radius:6px;padding:0 3px}.letters .hit{background:#17683f;color:#fff}.letters .miss{background:#9c2c27;color:#fff;text-decoration:underline}
 button:active{scale:.97}button:disabled{opacity:.55;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}.chips button{margin:0;padding:8px 14px}.letterpick button{min-width:46px;padding:8px 0;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--brass);color:var(--ink);font-weight:600}
+.example{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:1.15rem}
+.example mark{background:var(--brass);color:var(--ink);border-radius:4px;padding:0 2px}
 </style>
 </head>
 <body>
@@ -358,8 +362,8 @@ let run = 0; // changes on every screen switch, so old delayed actions are ignor
 const later = (fn, ms) => { const id = run; setTimeout(() => { if (id === run) fn(); }, ms); };
 
 // [Arabic, English]
-const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'] };
-const ABOUT = { Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'], Teacher: ['🧑‍🏫', 'ميزة تجريبية: يشرح ويصحّح لك', 'Beta: explains and corrects you'] };
+const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], Examples: ['أمثلة القواعد', 'Rule examples'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'] };
+const ABOUT = { Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], Examples: ['📖', 'احفظها للكتابة السريعة', 'Study them for speed writing'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'], Teacher: ['🧑‍🏫', 'ميزة تجريبية: يشرح ويصحّح لك', 'Beta: explains and corrects you'] };
 const tiles = text => `<div class="tiles" role="img" style="--n:${text.length}" aria-label="${text}">${[...text].map(c => `<span class="tile" aria-hidden="true">${c}</span>`).join('')}</div>`;
 const go = m => { mode = m; render(); window.scrollTo(0, 0); };
 
@@ -390,7 +394,7 @@ function home() {
     <div class="myprogress"><span>${T(`⭐ تقدّمك: أتقنت ${known()} من ${WORDS.length}`, `⭐ Your progress: ${known()} of ${WORDS.length} mastered`)}</span><progress aria-label="${T('الكلمات المتقنة', 'Mastered words')}" max="${WORDS.length}" value="${known()}"></progress></div><div class="menu">
     ${menuButton('Learn', 'c1', '🧠', T(...TITLES.Learn), T('ابدأ من هنا', 'Start here'))}
     ${menuButton('Match', 'c2', '⚔️', T(...TITLES.Match), T('تحدَّ الكمبيوتر أو أصحابك', 'Play against the computer or friends'))}
-    <div class="grid">${Object.keys(ABOUT).map((m, i) => menuButton(m, 'g' + (i % 6), ABOUT[m][0], T(...TITLES[m]), T(ABOUT[m][1], ABOUT[m][2]))).join('')}
+    <div class="grid">${Object.keys(ABOUT).map((m, i) => menuButton(m, 'g' + i, ABOUT[m][0], T(...TITLES[m]), T(ABOUT[m][1], ABOUT[m][2]))).join('')}
     ${menuButton('List', 'g5', '📋', T(...TITLES.List), T(`${pool().length} من ${WORDS.length} كلمة مفعّلة`, `${pool().length} of ${WORDS.length} words are on`))}</div></div>
     <button id="lang" lang="${T('en', 'ar')}">🌐 ${T('English', 'العربية')}</button>`);
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => go(b.dataset.m));
@@ -481,6 +485,16 @@ function huntRules(list) {
 }
 const RULES = { 'end with': 'تنتهي بحرف', 'start with': 'تبدأ بحرف', contain: 'فيها حرف' };
 const ruleText = r => T(`كلمات ${RULES[r.kind]} ${ltr(r.letter)}`, `Words that ${r.kind} ${r.letter}`);
+// the rule opened on the examples page, and the one chosen there to practise
+let seen = { kind: 'end with', letter: 'E' }, practise = null;
+const TESTS = { 'end with': (w, c) => w.endsWith(c), 'start with': (w, c) => w.startsWith(c), contain: (w, c) => w.includes(c) };
+const wordsFor = (list, kind, letter) => list.filter(w => TESTS[kind](clean(w.en), letter.toLowerCase()));
+// colours the letter that makes the word fit the rule
+function lit(word, kind, letter) {
+  const low = word.toLowerCase(), c = letter.toLowerCase();
+  const at = kind === 'end with' ? [low.lastIndexOf(c)] : kind === 'start with' ? [0] : [...low].flatMap((x, i) => x === c ? [i] : []);
+  return [...word].map((x, i) => at.includes(i) ? `<mark>${x}</mark>` : x).join('');
+}
 const photo = list => `<div class="pics">${list.map(w => `<div>${w.pic}</div>`).join('')}</div>`;
 
 // the match: every question has target words, and each word goes to whoever gets it first
@@ -725,9 +739,11 @@ const GAMES = {
           $('n').onclick = () => { intro.add(w); q.shift(); q.splice(Math.min(2, q.length), 0, w); step(); };
           return;
         }
-        if (lv < 2) {
+        if (lv < 3) {
           const opts = shuffle([w, ...shuffle(pool().filter(x => x !== w)).slice(0, 3)]);
-          const ask = lv === 0 ? `<div class="big">${w.en}</div>` : `<div class="ar">${w.ar}</div>`;
+          // 1: English to Arabic, 2: Arabic to English, 3: picture to English
+          const ask = lv === 0 ? `<div class="big">${w.en}</div>` : lv === 1 ? `<div class="ar">${w.ar}</div>`
+            : `<p>${T('أي كلمة تناسب هذه الصورة؟', 'Which word matches this picture?')}</p><div style="font-size:3.5rem">${w.pic}</div>`;
           show(`${head}<div class="card">${ask}</div><div class="opts" id="o"></div><p id="msg" role="status"></p>`);
           let done = false;
           opts.forEach(o => {
@@ -746,8 +762,8 @@ const GAMES = {
           });
           return;
         }
-        // level 3: sentence with a letter hint · level 4: from Arabic only
-        const ask = lv === 2 ? `<p dir="ltr">${SENTENCE[w.en]}</p><div class="big" dir="ltr">${w.en.split('').map((c, i) => i % 2 ? '_' : c).join(' ')}</div>` : `<div class="ar">${w.ar}</div><div style="font-size:2.5rem">${w.pic}</div>`;
+        // last step: type the whole word from its meaning
+        const ask = `<div class="ar">${w.ar}</div><div style="font-size:2.5rem">${w.pic}</div>`;
         show(`${head}<div class="card">${ask}</div><form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب الكلمة بالإنكليزية', 'Type the word')}"><button class="go">${T('تحقّق', 'Check')}</button></form><p id="msg" role="status"></p>`);
         $('a').focus();
         let done = false;
@@ -809,13 +825,37 @@ const GAMES = {
     $('stop').onclick = () => { if (!over) end(); };
     $('new').onclick = render;
   },
+  Examples() {
+    const KINDS = { 'end with': ['تنتهي بـ', 'Ends with'], 'start with': ['تبدأ بـ', 'Starts with'], contain: ['فيها', 'Contains'] };
+    const draw = () => {
+      const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(c => wordsFor(WORDS, seen.kind, c).length);
+      if (!letters.includes(seen.letter)) seen.letter = letters[0];
+      const list = wordsFor(WORDS, seen.kind, seen.letter);
+      const canPractise = wordsFor(pool(), seen.kind, seen.letter).length >= 2;
+      show(`<p>${T('اختر القاعدة والحرف، واحفظ الأمثلة. اضغط على الكلمة لتسمعها.', 'Pick a rule and a letter, then study the examples. Tap a word to hear it.')}</p>
+        <div class="chips">${Object.keys(KINDS).map(k => `<button data-k="${k}" aria-pressed="${k === seen.kind}">${T(...KINDS[k])}</button>`).join('')}</div>
+        <div class="chips letterpick" dir="ltr">${letters.map(c => `<button data-c="${c}" aria-pressed="${c === seen.letter}">${c}</button>`).join('')}</div>
+        <div class="group"><header><h2>${ruleText(seen)}</h2><b>${list.length}</b></header>
+        ${list.map(w => `<button class="example" data-say="${w.en}"><span dir="ltr">${lit(w.en, seen.kind, seen.letter)}</span><bdi>${w.ar} ${w.pic}</bdi></button>`).join('')}</div>
+        ${canPractise ? `<button class="go" id="drill">${T('⚡ تدرّب على هذه القاعدة', '⚡ Practise this rule')}</button>` : ''}`);
+      const redraw = () => { const y = scrollY; draw(); scrollTo(0, y); };
+      document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { seen.kind = b.dataset.k; redraw(); });
+      document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { seen.letter = b.dataset.c; redraw(); });
+      document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => speak(b.dataset.say));
+      if (canPractise) $('drill').onclick = () => { practise = { ...seen }; go('Word Hunt'); };
+    };
+    draw();
+  },
   'Word Hunt'() {
-    const r = shuffle(huntRules(pool()))[0], found = new Set();
+    // the rule picked on the examples page, otherwise a random one
+    const chosen = practise;
+    practise = null;
+    const r = chosen ? { ...chosen, list: wordsFor(pool(), chosen.kind, chosen.letter) } : shuffle(huntRules(pool()))[0], found = new Set();
     if (!r) { show(`<div class="card"><p>${T('الكلمات قليلة. شغّل كلمات أكثر من قائمة الكلمات.', 'These words are too few for a rule. Turn on more words in the word list.')}</p></div>`); return; }
     let over = false;
     show(`<div class="card"><div id="time"></div><div class="big">${ruleText(r)}</div><p id="count" dir="ltr">0/${r.list.length}</p></div>
       <form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب كلمة ثم Enter', 'Type a word, press Enter')}"></form>
-      <p id="msg" role="status"></p><button id="stop">${T('أظهر الإجابات', 'Show answers')}</button><button class="go" id="new">${T('قاعدة جديدة', 'New rule')}</button>`);
+      <p id="msg" role="status"></p><button id="stop">${T('أظهر الإجابات', 'Show answers')}</button><button class="go" id="new">${T('قاعدة جديدة', 'New rule')}</button><button id="examples">${T('📖 الأمثلة', 'Examples')}</button>`);
     const end = () => { over = true; clearInterval(timer); $('a').disabled = true; $('msg').innerHTML = T('الإجابات: ', 'Answers: ') + r.list.map(w => `${found.has(w.en) ? '✅' : '❌'} ${ltr(w.en)}`).join(' · '); };
     $('f').onsubmit = e => {
       e.preventDefault();
@@ -830,6 +870,7 @@ const GAMES = {
     };
     $('stop').onclick = end;
     $('new').onclick = render;
+    $('examples').onclick = () => { seen = { kind: r.kind, letter: r.letter }; go('Examples'); };
     countdown(60, end);
   },
   'Silent Mode'() {
