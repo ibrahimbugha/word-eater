@@ -93,7 +93,7 @@ progress{width:80%;height:14px;accent-color:#17683f}
 .letters{display:flex;justify-content:center;flex-wrap:wrap;gap:2px;font:800 clamp(1rem,5.4vw,1.8rem)/1.4 'Baloo Bhaijaan 2',system-ui,sans-serif}
 .letters span{min-width:.9em;border-radius:6px;padding:0 2px}.letters .hit{background:#17683f;color:#fff}.letters .miss{background:#9c2c27;color:#fff;text-decoration:underline}
 button:active{scale:.97}button:disabled{opacity:.55;cursor:wait}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}.chips button{margin:0;padding:8px 14px}.letterpick button{min-width:46px;padding:8px 0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}.chips button{margin:0;padding:8px 14px}.letterpick button{min-width:46px;padding:8px 10px;font-weight:600}
 .chips button[aria-pressed=true]{background:var(--brass);color:var(--ink);font-weight:600}
 .example{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:1.15rem}
 .example mark{background:var(--brass);color:var(--ink);border-radius:4px;padding:0 2px}
@@ -118,35 +118,35 @@ button:active{scale:.97}button:disabled{opacity:.55;cursor:wait}
 <div id="game"></div>
 </main>
 <script>
-// [english, arabic, picture clue, unit]
-const WORDS = `Allow|يسمح|✅🚪|4
-Insurance|تأمين|🛡️🚗|4
-Fined|يغرم|👮🧾|4
-Income|دخل مالي|💼💵|4
-Long-term|طويل الأمد|📅➡️🔟|4
-Benefit|فائدة|👍🎁|4
-Assumed|افترض|🤔💭|4
-Similar|متشابه|👯|4
-Degradation|تدهور|📉🥀|4
-Renewable|متجدد|♻️☀️|4
-Sustainable|مستدام|🌱🌍|4
-Awareness|وعي|🧠💡|5
-Collaborate|يتعاون|🤝|5
-Outline|مخطط / يحدد / يرسم|📝📋|5
-Priority|أولوية|🥇☝️|5
-Extremely|بشدة|🔥🔥🔥|5
-Available|متوفر|🛒🟢|5
-Investment|استثمار|🪙📈|5
-Regret|يندم|😔⏪|5
-Genius|عبقري|🤓🧠|6
-Frustrates|يحبط / يزعج|😤|6
-Experiments|تجارب|🧪🔬|6
-Prove|يثبت / يبرهن|🔍✔️|6
-Footsteps|خطوات|👣|6
-Specifically|بشكل محدد|🎯|6
-Graduated|متخرج|🎓|6
-Instrument|آلة موسيقية|🎸🎹|6
-Performance|أداء / عمل|🎭👏|6`.split('\n').map(l => { const [en, ar, pic, u] = l.split('|'); return { en, ar, pic, u }; });
+// [english, arabic, picture clue, unit, word type]
+const WORDS = `Allow|يسمح|✅🚪|4|verb
+Insurance|تأمين|🛡️🚗|4|noun
+Fined|يغرم|👮🧾|4|verb
+Income|دخل مالي|💼💵|4|noun
+Long-term|طويل الأمد|📅➡️🔟|4|adjective
+Benefit|فائدة|👍🎁|4|noun
+Assumed|افترض|🤔💭|4|verb
+Similar|متشابه|👯|4|adjective
+Degradation|تدهور|📉🥀|4|noun
+Renewable|متجدد|♻️☀️|4|adjective
+Sustainable|مستدام|🌱🌍|4|adjective
+Awareness|وعي|🧠💡|5|noun
+Collaborate|يتعاون|🤝|5|verb
+Outline|مخطط / يحدد / يرسم|📝📋|5|noun/verb
+Priority|أولوية|🥇☝️|5|noun
+Extremely|بشدة|🔥🔥🔥|5|adverb
+Available|متوفر|🛒🟢|5|adjective
+Investment|استثمار|🪙📈|5|noun
+Regret|يندم|😔⏪|5|verb
+Genius|عبقري|🤓🧠|6|noun
+Frustrates|يحبط / يزعج|😤|6|verb
+Experiments|تجارب|🧪🔬|6|noun
+Prove|يثبت / يبرهن|🔍✔️|6|verb
+Footsteps|خطوات|👣|6|noun
+Specifically|بشكل محدد|🎯|6|adverb
+Graduated|متخرج|🎓|6|adjective
+Instrument|آلة موسيقية|🎸🎹|6|noun
+Performance|أداء / عمل|🎭👏|6|noun`.split('\n').map(l => { const [en, ar, pic, u, pos] = l.split('|'); return { en, ar, pic, u, pos }; });
 
 const $ = id => document.getElementById(id);
 // Arabic is the default language; T picks the text for the current one
@@ -512,16 +512,26 @@ function huntRules(list) {
     const hits = list.filter(w => test(clean(w.en)));
     if (hits.length >= 2 && hits.length <= 12) out.push({ kind, letter: c.toUpperCase(), list: hits });
   }
+  for (const t of Object.keys(TYPES)) {
+    const hits = list.filter(w => TESTS.type(clean(w.en), t.toLowerCase()));
+    if (hits.length >= 2) out.push({ kind: 'type', letter: t, list: hits });
+  }
   return out;
 }
 const RULES = { 'end with': 'تنتهي بحرف', 'start with': 'تبدأ بحرف', contain: 'فيها حرف' };
-const ruleText = r => T(`كلمات ${RULES[r.kind]} ${ltr(r.letter)}`, `Words that ${r.kind} ${r.letter}`);
+const TYPES = { NOUN: ['اسم', 'noun'], VERB: ['فعل', 'verb'], ADJECTIVE: ['صفة', 'adjective'], ADVERB: ['ظرف / حال', 'adverb'] };
+const ruleText = r => r.kind === 'type'
+  ? T(`كلمات نوعها: ${TYPES[r.letter][0]}`, `Words that are ${/^[aeiou]/.test(TYPES[r.letter][1]) ? 'an' : 'a'} ${TYPES[r.letter][1]}`)
+  : T(`كلمات ${RULES[r.kind]} ${ltr(r.letter)}`, `Words that ${r.kind} ${r.letter}`);
 // the rule opened on the examples page, and the one chosen there to practise
 let seen = { kind: 'end with', letter: 'E' }, practise = null;
-const TESTS = { 'end with': (w, c) => w.endsWith(c), 'start with': (w, c) => w.startsWith(c), contain: (w, c) => w.includes(c) };
+// a word can have two types, like "noun/verb"
+const posOf = w => ((WORDS.find(x => clean(x.en) === w) || {}).pos || '').split('/');
+const TESTS = { 'end with': (w, c) => w.endsWith(c), 'start with': (w, c) => w.startsWith(c), contain: (w, c) => w.includes(c), type: (w, c) => posOf(w).includes(c) };
 const wordsFor = (list, kind, letter) => list.filter(w => TESTS[kind](clean(w.en), letter.toLowerCase()));
 // colours the letter that makes the word fit the rule
 function lit(word, kind, letter) {
+  if (kind === 'type') return word;
   const low = word.toLowerCase(), c = letter.toLowerCase();
   const at = kind === 'end with' ? [low.lastIndexOf(c)] : kind === 'start with' ? [0] : [...low].flatMap((x, i) => x === c ? [i] : []);
   return [...word].map((x, i) => at.includes(i) ? `<mark>${x}</mark>` : x).join('');
@@ -934,15 +944,15 @@ const GAMES = {
     $('new').onclick = render;
   },
   Examples() {
-    const KINDS = { 'end with': ['تنتهي بـ', 'Ends with'], 'start with': ['تبدأ بـ', 'Starts with'], contain: ['فيها', 'Contains'] };
+    const KINDS = { 'end with': ['تنتهي بـ', 'Ends with'], 'start with': ['تبدأ بـ', 'Starts with'], contain: ['فيها', 'Contains'], type: ['النوع', 'Word type'] };
     const draw = () => {
-      const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(c => wordsFor(WORDS, seen.kind, c).length);
+      const letters = (seen.kind === 'type' ? Object.keys(TYPES) : [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']).filter(c => wordsFor(WORDS, seen.kind, c).length);
       if (!letters.includes(seen.letter)) seen.letter = letters[0];
       const list = wordsFor(WORDS, seen.kind, seen.letter);
       const canPractise = wordsFor(pool(), seen.kind, seen.letter).length >= 2;
       show(`<p>${T('اختر القاعدة والحرف، واحفظ الأمثلة. اضغط على الكلمة لتسمعها.', 'Pick a rule and a letter, then study the examples. Tap a word to hear it.')}</p>
         <div class="chips">${Object.keys(KINDS).map(k => `<button data-k="${k}" aria-pressed="${k === seen.kind}">${T(...KINDS[k])}</button>`).join('')}</div>
-        <div class="chips letterpick" dir="ltr">${letters.map(c => `<button data-c="${c}" aria-pressed="${c === seen.letter}">${c}</button>`).join('')}</div>
+        <div class="chips letterpick" dir="ltr">${letters.map(c => `<button data-c="${c}" aria-pressed="${c === seen.letter}">${seen.kind === 'type' ? T(...TYPES[c]) : c}</button>`).join('')}</div>
         <div class="group"><header><h2>${ruleText(seen)}</h2><b>${list.length}</b></header>
         ${list.map(w => `<button class="example" data-say="${w.en}"><span dir="ltr">${lit(w.en, seen.kind, seen.letter)}</span><bdi>${w.ar} ${w.pic}</bdi></button>`).join('')}</div>
         ${canPractise ? `<button class="go" id="drill">${T('⚡ تدرّب على هذه القاعدة', '⚡ Practise this rule')}</button>` : ''}`);
