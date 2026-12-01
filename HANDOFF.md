@@ -3,7 +3,9 @@
 Read this first in a new chat. No passwords or connection strings belong in this file.
 
 ## Goal
-Vocabulary game (28 words, Units 4-6) for school friends only. Target launch: 2026-12-02, with only what is already built.
+Vocabulary game (28 words, Units 4-6) for school friends only.
+Arabic is the default (right to left) with an English switch on the home screen: every player text uses T(arabic, english); server messages are translated in server/shop.js (SERVER_AR), so add the Arabic there when you add a server message.
+The free demo is the first 5 words (DEMO_WORDS in server/game.js). Demo players see a Pro bar on game screens and a closable popup after games. The paid version is called Pro. The admin screen stays in English. Target launch: 2026-12-02, with only what is already built.
 Payment happens in person at school (no online payment). The owner says parent and school approved selling.
 
 ## Prices
@@ -27,6 +29,8 @@ Payment happens in person at school (no online payment). The owner says parent a
 ## Tested locally on 2026-12-01 (real server, Postgres, Chromium at phone size)
 Accounts, 11/28 words, second device refused, full online match, leaving, dead connection, account lock/unlock, device reset, restart, admin re-login, every offline game.
 Not tested: the live Neon accounts, real phones, Safari, voice, sound.
+
+Also tested after the Arabic update: Arabic default, English switch, 5-word demo, Pro reminders.
 
 ## Still to do
 1. Owner: reset the Neon database password and put the new DATABASE_URL into Render himself (not confirmed yet).

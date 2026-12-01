@@ -10,7 +10,24 @@
       return await r.json();
     } catch (e) { return { error: 'No connection. Check the internet and try again.' }; }
   };
-  Object.assign(TITLES, { Prices: 'Prices', Login: 'Log in', Online: 'Play online' });
+  Object.assign(TITLES, { Prices: ['النسخة برو ⭐', 'Pro version ⭐'], Login: ['تسجيل الدخول', 'Log in'], Online: ['اللعب أونلاين', 'Play online'] });
+  // the server answers in English; this shows the same message in Arabic
+  const SERVER_AR = {
+    'Accounts are not open yet. You can play the free demo.': 'الحسابات لم تفتح بعد. يمكنك لعب النسخة المجانية.',
+    'Too many tries. Wait 10 minutes.': 'محاولات كثيرة. انتظر 10 دقائق.',
+    'The name or password is wrong.': 'الاسم أو كلمة السر غير صحيحة.',
+    'This account is locked. Ask the owner.': 'هذا الحساب مقفل. تواصل مع صاحب اللعبة.',
+    'This account is used on another device. Ask the owner to reset it.': 'هذا الحساب مستخدم على جهاز آخر. اطلب من صاحب اللعبة إعادة ضبطه.',
+    'Your account was locked. Ask the owner.': 'تم قفل حسابك. تواصل مع صاحب اللعبة.',
+    'Your account was changed. Reload the game.': 'تغيّر حسابك. أعد تحميل اللعبة.',
+    'Server problem. Try again.': 'مشكلة في الخادم. حاول مجدداً.',
+    'The other player left.': 'خرج اللاعب الآخر.',
+    'Nobody joined. Make a new room.': 'لم ينضم أحد. أنشئ غرفة جديدة.',
+    'No open room has that code.': 'لا توجد غرفة مفتوحة بهذا الرمز.',
+    'Your friend needs their own account.': 'يحتاج صاحبك إلى حسابه الخاص.',
+    'No connection. Check the internet and try again.': 'لا يوجد اتصال. تأكد من الإنترنت وحاول مجدداً.'
+  };
+  const told = text => lang === 'ar' && Object.hasOwn(SERVER_AR, text) ? SERVER_AR[text] : text;
   let socket = null;
 
   const baseRender = render;
@@ -20,11 +37,13 @@
     if (locked) mode = 'Prices';
     if (mode === 'Prices' || mode === 'Login' || mode === 'Online') {
       baseShell();
-      return ({ Prices: prices, Login: login, Online: lobby })[mode]();
+      ({ Prices: prices, Login: login, Online: lobby })[mode]();
+      return nag();
     }
     baseRender();
     if (!mode) addHomeButtons();
     if (mode === 'Match' && !A.full) demoMatch();
+    nag();
   };
   // draws the top bar for the new screens
   function baseShell() {
@@ -33,48 +52,94 @@
     baseRender();
     mode = wanted;
     document.body.dataset.place = wanted === 'Online' ? 'match' : 'learn';
-    el('top').innerHTML = `<div class="top"><button id="back">Back</button><h2>${TITLES[wanted]}</h2></div>`;
+    el('top').innerHTML = `<div class="top"><button id="back">${T('رجوع', 'Back')}</button><h2>${T(...TITLES[wanted])}</h2></div>`;
     el('back').onclick = () => go(null);
   }
-  function button(menu, title, text, onclick) {
+  const proBadge = () => `<span class="badge">🔒 ${T('برو', 'PRO')}</span>`;
+  function button(menu, cls, icon, title, text, onclick) {
     const b = document.createElement('button');
-    b.innerHTML = `<b>${title}</b><small>${text}</small>`;
+    b.className = cls;
+    b.innerHTML = `<span class="ico" aria-hidden="true">${icon}</span><span class="txt"><b>${title}</b><small>${text}</small></span>`;
     b.onclick = onclick;
     menu.append(b);
   }
   function addHomeButtons() {
     const menu = document.querySelector('.menu');
-    if (!A.full) menu.querySelectorAll('[data-m]').forEach(b => { if (!FREE.includes(b.dataset.m)) b.querySelector('small').textContent = 'Locked. Part of the full game'; });
-    button(menu, 'Play online', A.online ? 'Play a friend with a room code' : 'Locked', () => go(A.online ? 'Online' : 'Prices'));
-    if (!A.full) button(menu, 'Get the full game', `You have the free demo: ${WORDS.length} words`, () => go('Prices'));
-    if (A.user) button(menu, 'Log out', 'Signed in as ' + esc(A.user), async () => { const r = await post('/api/logout'); if (!r.error) location.reload(); });
-    else button(menu, 'Log in', 'Already paid? Start here', () => go('Login'));
+    if (!A.full) menu.querySelectorAll('[data-m]').forEach(b => { if (!FREE.includes(b.dataset.m)) b.querySelector('small').innerHTML = proBadge(); });
+    if (!A.full) {
+      button(menu, 'pro', '👑', T('احصل على برو', 'Get Pro'), T(`عندك ${WORDS.length} كلمات فقط من ${A.total}. افتح الباقي!`, `You only have ${WORDS.length} of ${A.total} words. Unlock the rest!`), () => go('Prices'));
+      menu.prepend(menu.lastChild);
+    }
+    button(menu, 'c3', '🌍', T('العب أونلاين', 'Play online'), A.online ? T('تحدَّ صاحبك برمز غرفة', 'Play a friend with a room code') : proBadge(), () => go(A.online ? 'Online' : 'Prices'));
+    if (A.user) button(menu, '', '👋', T('تسجيل الخروج', 'Log out'), T('أنت: ', 'Signed in as ') + `<bdi>${esc(A.user)}</bdi>`, async () => { const r = await post('/api/logout'); if (!r.error) location.reload(); });
+    else button(menu, '', '🔑', T('تسجيل الدخول', 'Log in'), T('اشتريت؟ ادخل من هنا', 'Already paid? Start here'), () => go('Login'));
   }
   // demo: one Easy match against the computer; the rest shows the prices
   function demoMatch() {
     document.querySelectorAll('#game button').forEach(b => {
       if (b.dataset.l === 'Easy') return;
-      b.textContent += ' (locked)';
+      b.textContent += ' 🔒';
       b.onclick = () => go('Prices');
     });
   }
+  // ---- demo reminders: a bar on game screens, and a popup after a game ----
+  let played = false;
+  function nag() {
+    el('probar')?.remove();
+    el('propop')?.remove();
+    if (A.full || mode === 'Prices' || mode === 'Login') return;
+    if (!mode) {
+      if (played) { played = false; popup(); }
+      return;
+    }
+    played = true;
+    const bar = document.createElement('button');
+    bar.id = 'probar';
+    bar.innerHTML = T(`👑 ${WORDS.length} من ${A.total} كلمة فقط · <b>احصل على برو</b>`, `👑 Only ${WORDS.length} of ${A.total} words · <b>Get Pro</b>`);
+    bar.onclick = () => go('Prices');
+    document.body.append(bar);
+  }
+  function popup() {
+    if (A.full || el('propop')) return;
+    const box = document.createElement('dialog');
+    box.id = 'propop';
+    box.innerHTML = `<div class="crown" aria-hidden="true">👑</div><h2>${T('أعجبتك اللعبة؟', 'Enjoying the game?')}</h2>
+      <p>${T(`هذه ${WORDS.length} كلمات فقط! مع برو تحصل على كل الـ ${A.total} كلمة وكل الألعاب.`, `That was only ${WORDS.length} words! Pro gives you all ${A.total} words and every game.`)}</p>
+      <button class="go" id="buy">${T('أريد برو ⭐', 'I want Pro ⭐')}</button><button id="later">${T('لاحقاً', 'Later')}</button>`;
+    document.body.append(box);
+    box.querySelector('#later').onclick = () => box.remove();
+    box.querySelector('#buy').onclick = () => { box.remove(); played = false; go('Prices'); };
+    box.addEventListener('close', () => box.remove());
+    box.showModal();
+  }
+  if (!A.full) {
+    // a finished round shows a "play again" button: that is the moment to show the popup
+    let ended = false;
+    new MutationObserver(() => {
+      const now = !!el('again');
+      if (now && !ended) setTimeout(() => { if (el('again')) popup(); }, 1200);
+      ended = now;
+    }).observe(el('game'), { childList: true, subtree: true });
+  }
   function prices() {
-    show(`<div class="card"><div class="big">Unlock everything</div>
-      <p><b>Full game</b><br>100 <bdi>ليرة</bdi> or 1 bronze</p>
-      <p><b>Online add-on</b> (needs the full game)<br>75 <bdi>ليرة</bdi> or 1 bronze</p>
-      <p><b>Both together</b><br>150 <bdi>ليرة</bdi>, or 1 bronze and 50 <bdi>ليرة</bdi></p></div>
-      <p>Pay the owner in person at school. You will get a nickname and password. There is no payment inside the app.</p>
-      ${A.user ? '<p>After paying, reload the page.</p><button class="go" id="re">Reload</button>' : '<button class="go" id="in">I have an account</button>'}`);
+    const row = (name, price, best) => `<div class="plan${best ? ' best' : ''}">${best ? `<span class="badge">${T('الأوفر 🔥', 'Best deal 🔥')}</span>` : ''}<b>${name}</b><span>${price}</span></div>`;
+    show(`<div class="card"><div class="big">${T('افتح كل شيء 🚀', 'Unlock everything 🚀')}</div>
+      <p>${T(`✅ كل الـ ${A.total} كلمة<br>✅ كل الألعاب والمستويات<br>✅ الجرس وفريق ضد فريق`, `✅ All ${A.total} words<br>✅ Every game and level<br>✅ Buzzer and team vs team`)}</p>
+      ${row(T('برو + أونلاين', 'Pro + Online'), T('150 ليرة، أو 1 برونز و50 ليرة', '150 <bdi>ليرة</bdi>, or 1 bronze and 50 <bdi>ليرة</bdi>'), true)}
+      ${row(T('برو', 'Pro'), T('100 ليرة أو 1 برونز', '100 <bdi>ليرة</bdi> or 1 bronze'))}
+      ${row(T('إضافة الأونلاين (تحتاج برو)', 'Online add-on (needs Pro)'), T('75 ليرة أو 1 برونز', '75 <bdi>ليرة</bdi> or 1 bronze'))}</div>
+      <p>${T('ادفع لصاحب اللعبة في المدرسة، فيعطيك اسماً وكلمة سر. لا يوجد دفع داخل التطبيق.', 'Pay the owner in person at school. You will get a nickname and password. There is no payment inside the app.')}</p>
+      ${A.user ? `<p>${T('بعد الدفع أعد تحميل الصفحة.', 'After paying, reload the page.')}</p><button class="go" id="re">${T('إعادة التحميل', 'Reload')}</button>` : `<button class="go" id="in">${T('عندي حساب', 'I have an account')}</button>`}`);
     if (A.user) el('re').onclick = () => location.reload(); else el('in').onclick = () => go('Login');
   }
   function login() {
-    show(`<form id="login"><input id="name" aria-label="Nickname" placeholder="Nickname" autocomplete="username" autocapitalize="off"><input id="pass" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password"><button class="go">Log in</button></form>
-      <p id="msg" role="status"></p><p>Your account works on one device and browser. Log in only on your own device.</p>`);
+    show(`<form id="login"><input id="name" aria-label="${T('اسم الحساب', 'Nickname')}" placeholder="${T('اسم الحساب', 'Nickname')}" autocomplete="username" autocapitalize="off"><input id="pass" type="password" aria-label="${T('كلمة السر', 'Password')}" placeholder="${T('كلمة السر', 'Password')}" autocomplete="current-password"><button class="go">${T('دخول', 'Log in')}</button></form>
+      <p id="msg" role="status"></p><p>${T('حسابك يعمل على جهاز ومتصفح واحد. سجّل الدخول على جهازك أنت فقط.', 'Your account works on one device and browser. Log in only on your own device.')}</p>`);
     el('login').onsubmit = async e => {
       e.preventDefault();
-      el('msg').textContent = 'Connecting. The first time can take about a minute.';
+      el('msg').textContent = T('جارٍ الاتصال. قد تستغرق المرة الأولى دقيقة.', 'Connecting. The first time can take about a minute.');
       const r = await post('/api/login', { name: el('name').value, password: el('pass').value });
-      if (r.ok) location.reload(); else if (el('msg')) el('msg').textContent = r.error || 'Try again.';
+      if (r.ok) location.reload(); else if (el('msg')) el('msg').textContent = told(r.error || 'Server problem. Try again.');
     };
   }
   function lobby() {
@@ -82,40 +147,40 @@
     const note = text => { if (el('note')) el('note').textContent = text; };
     const tell = m => { if (socket && socket.readyState === 1) socket.send(JSON.stringify(m)); };
     const board = players => `<div class="score">${players.map(p => `<span>${esc(p.name)}: ${Number(p.score)}</span>`).join('')}</div>`;
-    show(`<div class="card"><p>One friend makes a room. The other types its code.</p><button class="go" id="make" disabled>Make a room</button></div>
-      <form id="join"><input id="code" aria-label="Room code" placeholder="Room code" inputmode="numeric" maxlength="6"><button class="go" id="jb" disabled>Join room</button></form><p id="note" role="status">Connecting…</p>`);
+    show(`<div class="card"><p>${T('واحد ينشئ غرفة، والآخر يكتب رمزها.', 'One friend makes a room. The other types its code.')}</p><button class="go" id="make" disabled>${T('أنشئ غرفة', 'Make a room')}</button></div>
+      <form id="join"><input id="code" aria-label="${T('رمز الغرفة', 'Room code')}" placeholder="${T('رمز الغرفة', 'Room code')}" inputmode="numeric" maxlength="6"><button class="go" id="jb" disabled>${T('ادخل الغرفة', 'Join room')}</button></form><p id="note" role="status">${T('جارٍ الاتصال…', 'Connecting…')}</p>`);
     el('make').onclick = () => tell({ type: 'create' });
     el('join').onsubmit = e => { e.preventDefault(); tell({ type: 'join', code: el('code').value.trim() }); };
     const ws = socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/online');
     ws.onopen = () => { el('make').disabled = el('jb').disabled = false; note(''); };
     const ended = text => {
       clearInterval(timer);
-      show(`<div class="card"><p>${esc(text)}</p></div><button class="go" id="again">Back to online</button>`);
+      show(`<div class="card"><p>${esc(told(text))}</p></div><button class="go" id="again">${T('ارجع للأونلاين', 'Back to online')}</button>`);
       el('again').onclick = () => go('Online');
     };
-    ws.onclose = () => { if (socket === ws) { socket = null; if (!el('again')) ended('The connection closed. Check your internet and account.'); } };
+    ws.onclose = () => { if (socket === ws) { socket = null; if (!el('again')) ended(T('انقطع الاتصال. تأكد من الإنترنت ومن حسابك.', 'The connection closed. Check your internet and account.')); } };
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
-      if (m.type === 'room') show(`<div class="card"><p>Tell your friend this code</p><div class="big">${esc(m.code)}</div></div><p id="note" role="status">Waiting for your friend…</p>`);
-      else if (m.type === 'error') note(m.text);
+      if (m.type === 'room') show(`<div class="card"><p>${T('أعطِ صاحبك هذا الرمز', 'Tell your friend this code')}</p><div class="big">${esc(m.code)}</div></div><p id="note" role="status">${T('بانتظار صاحبك…', 'Waiting for your friend…')}</p>`);
+      else if (m.type === 'error') note(told(m.text));
       else if (m.type === 'question') {
         n = m.n;
-        show(`${board(m.players)}<p class="dim">Question ${Number(m.n)} of ${Number(m.of)}</p><div class="card">${m.kind === 'letters' ? tiles(esc(m.text)) : `<div class="ar">${esc(m.text)}</div>`}<div id="time"></div></div>
-          <form id="f"><input id="a" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer"><button class="go">Send</button></form><p id="msg" role="status"></p>`);
+        show(`${board(m.players)}<p class="dim">${T('سؤال', 'Question')} ${Number(m.n)} ${T('من', 'of')} ${Number(m.of)}</p><div class="card">${m.kind === 'letters' ? tiles(esc(m.text)) : `<div class="ar">${esc(m.text)}</div>`}<div id="time"></div></div>
+          <form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب إجابتك بالإنكليزية', 'Type your answer')}"><button class="go">${T('أرسل', 'Send')}</button></form><p id="msg" role="status"></p>`);
         el('f').onsubmit = ev => { ev.preventDefault(); if (el('a').value.trim()) tell({ type: 'answer', n, text: el('a').value }); el('a').value = ''; };
         el('a').focus();
         countdown(m.seconds, () => {});
-      } else if (m.type === 'wrong') { sfx('bad'); if (el('msg')) el('msg').textContent = 'Not right. Try again.'; }
+      } else if (m.type === 'wrong') { sfx('bad'); if (el('msg')) el('msg').textContent = T('غير صحيحة. حاول مجدداً.', 'Not right. Try again.'); }
       else if (m.type === 'result') {
         clearInterval(timer);
         const mine = m.winner === A.user;
         sfx(mine ? 'ok' : 'bad');
-        show(`${board(m.players)}<div class="card"><p>${m.winner ? (mine ? 'Your point!' : esc(m.winner) + ' got it first') : 'Time is up'}</p><div class="big">${esc(m.en)}</div><div class="ar">${esc(m.ar)}</div></div>`);
+        show(`${board(m.players)}<div class="card"><p>${m.winner ? (mine ? T('النقطة لك! 🎯', 'Your point!') : T('سبقك ', '') + `<bdi>${esc(m.winner)}</bdi>` + T('', ' got it first')) : T('انتهى الوقت', 'Time is up')}</p><div class="big">${esc(m.en)}</div><div class="ar">${esc(m.ar)}</div></div>`);
         say(m.en);
       } else if (m.type === 'over') {
-        const [x, y] = m.players, top = x.score === y.score ? 'Draw!' : (x.score > y.score ? x : y).name + ' wins!';
+        const [x, y] = m.players, top = x.score === y.score ? T('تعادل!', 'Draw!') : T('الفائز: ', '') + (x.score > y.score ? x : y).name + T(' 🏆', ' wins!');
         socket = null; ws.close(); sfx('win');
-        show(`${board(m.players)}<div class="card"><div class="big">${esc(top)}</div></div><button class="go" id="again">Play again</button>`);
+        show(`${board(m.players)}<div class="card"><div class="big">${esc(top)}</div></div><button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`);
         el('again').onclick = () => go('Online');
       } else if (m.type === 'ended') { socket = null; ws.close(); ended(m.reason); }
     };
@@ -130,6 +195,17 @@
       if (now.user !== A.user || now.full !== A.full || now.online !== A.online) location.reload();
     } catch (e) {}
   }
+  document.head.insertAdjacentHTML('beforeend', `<style>
+.menu .pro{background:linear-gradient(120deg,#fff0b8,#ffc93c,#ff9f43);color:#1d1a2b;animation:glow 1.8s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 5px 0 #8d6420,0 0 24px #ffc93c}}
+#probar{position:fixed;inset-inline:8px;bottom:8px;max-width:504px;margin:auto;z-index:5;background:linear-gradient(120deg,#ffd76a,#ff9f43);color:#1d1a2b;box-shadow:0 6px 18px #000a}
+body:has(#probar) main{padding-bottom:110px}
+#propop{max-width:min(360px,calc(100vw - 32px));border:0;border-radius:22px;padding:22px 18px;text-align:center;background:#fff7e0;color:#1d1a2b;box-shadow:0 20px 60px #000c}
+#propop::backdrop{background:#000a}#propop .crown{font-size:3.4rem}#propop button{display:block;width:100%;margin:8px 0}#propop #later{background:#0001;color:#1d1a2b;box-shadow:none}
+.plan{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid #b99f6e;border-radius:14px;padding:10px;margin:10px 0}
+.plan.best{border-color:#e08a1e;background:#ffedb8}.plan b{font-size:1.15rem}
+@media (prefers-reduced-motion:reduce){.menu .pro{animation:none}}
+</style>`);
   setInterval(checkAccess, 60000);
   document.addEventListener('visibilitychange', checkAccess);
   render();
