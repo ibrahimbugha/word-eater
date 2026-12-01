@@ -22,9 +22,10 @@
     'Your account was changed. Reload the game.': 'تغيّر حسابك. أعد تحميل اللعبة.',
     'Server problem. Try again.': 'مشكلة في الخادم. حاول مجدداً.',
     'The other player left.': 'خرج اللاعب الآخر.',
-    'Nobody joined. Make a new room.': 'لم ينضم أحد. أنشئ غرفة جديدة.',
+    'Nobody started the game. Make a new room.': 'لم تبدأ اللعبة. أنشئ غرفة جديدة.',
+    'That room is full.': 'الغرفة ممتلئة.',
     'No open room has that code.': 'لا توجد غرفة مفتوحة بهذا الرمز.',
-    'Your friend needs their own account.': 'يحتاج صاحبك إلى حسابه الخاص.',
+    'Each player needs their own account.': 'كل لاعب يحتاج إلى حسابه الخاص.',
     'No connection. Check the internet and try again.': 'لا يوجد اتصال. تأكد من الإنترنت وحاول مجدداً.'
   };
   const told = text => lang === 'ar' && Object.hasOwn(SERVER_AR, text) ? SERVER_AR[text] : text;
@@ -71,7 +72,7 @@
       button(menu, 'pro', '👑', T('احصل على برو', 'Get Pro'), `<strong>${slogan()}</strong><br>` + T(`عندك ${WORDS.length} كلمات فقط من ${A.total}`, `You only have ${WORDS.length} of ${A.total} words`), () => go('Prices'));
       menu.prepend(menu.lastChild);
     }
-    button(menu, 'c3', '🌍', T('العب أونلاين', 'Play online'), A.online ? T('تحدَّ صاحبك برمز غرفة', 'Play a friend with a room code') : proBadge(), () => go(A.online ? 'Online' : 'Prices'));
+    button(menu, 'c3', '🌍', T('العب أونلاين', 'Play online'), A.online ? T('حتى 6 لاعبين برمز غرفة', 'Up to 6 players with a room code') : proBadge(), () => go(A.online ? 'Online' : 'Prices'));
     if (A.user) button(menu, '', '👋', T('تسجيل الخروج', 'Log out'), T('أنت: ', 'Signed in as ') + `<bdi>${esc(A.user)}</bdi>`, async () => { const r = await post('/api/logout'); if (!r.error) location.reload(); });
     else button(menu, '', '🔑', T('تسجيل الدخول', 'Log in'), T('اشتريت؟ ادخل من هنا', 'Already paid? Start here'), () => go('Login'));
   }
@@ -159,7 +160,7 @@
     const note = text => { if (el('note')) el('note').textContent = text; };
     const tell = m => { if (socket && socket.readyState === 1) socket.send(JSON.stringify(m)); };
     const board = players => `<div class="score">${players.map(p => `<span>${esc(p.name)}: ${Number(p.score)}</span>`).join('')}</div>`;
-    show(`<div class="card"><p>${T('واحد ينشئ غرفة، والآخر يكتب رمزها.', 'One friend makes a room. The other types its code.')}</p><button class="go" id="make" disabled>${T('أنشئ غرفة', 'Make a room')}</button></div>
+    show(`<div class="card"><p>${T('واحد ينشئ غرفة، والبقية يكتبون رمزها. من 2 إلى 6 لاعبين.', 'One player makes a room. The others type its code. 2 to 6 players.')}</p><button class="go" id="make" disabled>${T('أنشئ غرفة', 'Make a room')}</button></div>
       <form id="join"><input id="code" aria-label="${T('رمز الغرفة', 'Room code')}" placeholder="${T('رمز الغرفة', 'Room code')}" inputmode="numeric" maxlength="6"><button class="go" id="jb" disabled>${T('ادخل الغرفة', 'Join room')}</button></form><p id="note" role="status">${T('جارٍ الاتصال…', 'Connecting…')}</p>`);
     el('make').onclick = () => tell({ type: 'create' });
     el('join').onsubmit = e => { e.preventDefault(); tell({ type: 'join', code: el('code').value.trim() }); };
@@ -173,11 +174,22 @@
     ws.onclose = () => { if (socket === ws) { socket = null; if (!el('again')) ended(T('انقطع الاتصال. تأكد من الإنترنت ومن حسابك.', 'The connection closed. Check your internet and account.')); } };
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
-      if (m.type === 'room') show(`<div class="card"><p>${T('أعطِ صاحبك هذا الرمز', 'Tell your friend this code')}</p><div class="big">${esc(m.code)}</div></div><button class="go" id="copy">${T('📋 انسخ الرمز', 'Copy the code')}</button><p id="note" role="status">${T('بانتظار صاحبك…', 'Waiting for your friend…')}</p>`);
-      if (m.type === 'room') el('copy').onclick = async () => {
-        try { await navigator.clipboard.writeText(String(m.code)); el('copy').textContent = T('✅ تم النسخ', '✅ Copied'); }
-        catch (e) { el('copy').textContent = T('انسخ الرمز يدوياً', 'Copy it by hand'); }
-      };
+      if (m.type === 'room') {
+        show(`<div class="card"><p>${T('أعطِ أصحابك هذا الرمز', 'Give your friends this code')}</p><div class="big">${esc(m.code)}</div></div><button class="go" id="copy">${T('📋 انسخ الرمز', 'Copy the code')}</button>
+          <div class="group"><header><h2>${T('اللاعبون', 'Players')}</h2><b dir="ltr">${m.players.length}/${Number(m.max)}</b></header>${m.players.map((p, i) => `<p>${i ? '👤' : '👑'} <bdi>${esc(p)}</bdi></p>`).join('')}</div>
+          ${m.host ? `<button class="go" id="startgame" ${m.players.length < 2 ? 'disabled' : ''}>${T('▶️ ابدأ اللعبة', 'Start the game')}</button>` : ''}
+          <p id="note" role="status">${m.players.length < 2 ? T('بانتظار أصحابك…', 'Waiting for your friends…') : m.host ? T('ابدأ عندما يدخل الجميع.', 'Start when everyone is in.') : T('بانتظار صاحب الغرفة ليبدأ…', 'Waiting for the room owner to start…')}</p>`);
+        el('copy').onclick = async () => {
+          try { await navigator.clipboard.writeText(String(m.code)); el('copy').textContent = T('✅ تم النسخ', '✅ Copied'); }
+          catch (e) { el('copy').textContent = T('انسخ الرمز يدوياً', 'Copy it by hand'); }
+        };
+        if (m.host) el('startgame').onclick = () => tell({ type: 'start' });
+      }
+      else if (m.type === 'left') {
+        const scoreboard = document.querySelector('#game .score');
+        if (scoreboard) scoreboard.outerHTML = board(m.players);
+        if (el('msg')) el('msg').textContent = T('خرج لاعب: ', 'A player left: ') + m.name;
+      }
       else if (m.type === 'error') note(told(m.text));
       else if (m.type === 'question') {
         n = m.n;
@@ -194,9 +206,11 @@
         show(`${board(m.players)}<div class="card"><p>${m.winner ? (mine ? T('النقطة لك! 🎯', 'Your point!') : T('سبقك ', '') + `<bdi>${esc(m.winner)}</bdi>` + T('', ' got it first')) : T('انتهى الوقت', 'Time is up')}</p><div class="big">${esc(m.en)}</div><div class="ar">${esc(m.ar)}</div></div>`);
         say(m.en);
       } else if (m.type === 'over') {
-        const [x, y] = m.players, top = x.score === y.score ? T('تعادل!', 'Draw!') : T('الفائز: ', '') + (x.score > y.score ? x : y).name + T(' 🏆', ' wins!');
+        const ranked = [...m.players].sort((x, y) => y.score - x.score);
+        const winners = ranked.filter(p => p.score === ranked[0].score);
+        const top = winners.length > 1 ? T('تعادل!', 'Draw!') : T('الفائز: ', '') + ranked[0].name + T(' 🏆', ' wins!');
         socket = null; ws.close(); sfx('win');
-        show(`${board(m.players)}<div class="card"><div class="big">${esc(top)}</div></div><button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`);
+        show(`${board(ranked)}<div class="card"><div class="big">${esc(top)}</div></div><button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`);
         el('again').onclick = () => go('Online');
       } else if (m.type === 'ended') { socket = null; ws.close(); ended(m.reason); }
     };

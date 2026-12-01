@@ -29,6 +29,11 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Change the CACHE name in sw.js whenever static files change.
 - The earlier server tests lived outside this repo, so a new chat may not have them.
 
+## Added on 2026-12-01
+- Hard Words (Pro): the 5 most-missed words. Competition (Pro): solo timed run of every round type, best score saved in the browser. Daily streak (free), saved in the browser. Photo hunt is now one CSS-drawn scene (also used in Match picture rounds).
+- Online rooms take 2 to 6 players; the room owner starts. Included in the existing online add-on (the owner has not set a different price).
+- The word list is complete at 28; the earlier "40 words" was a mistake.
+
 ## Learn and rule examples
 Learn has 4 steps per word: three multiple-choice (English to Arabic, Arabic to English, pick the right spelling), then typing the word. Owner's latest rule: focus on knowing the word, not on typing. A close spelling (the same typo tolerance as the games, match()) counts as correct and the real spelling is shown. No forced retyping. The teacher follows the same rule. The owner does not want fill-in-the-blank. "Examples" (Pro) lists the words for each starts-with / ends-with / contains rule and can start a Word Hunt on that rule.
 
