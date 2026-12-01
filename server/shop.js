@@ -24,6 +24,7 @@
     'The other player left.': 'خرج اللاعب الآخر.',
     'Nobody started the game. Make a new room.': 'لم تبدأ اللعبة. أنشئ غرفة جديدة.',
     'That room is full.': 'الغرفة ممتلئة.',
+    'The other team left.': 'خرج الفريق الآخر.',
     'No open room has that code.': 'لا توجد غرفة مفتوحة بهذا الرمز.',
     'Each player needs their own account.': 'كل لاعب يحتاج إلى حسابه الخاص.',
     'No connection. Check the internet and try again.': 'لا يوجد اتصال. تأكد من الإنترنت وحاول مجدداً.'
@@ -159,7 +160,20 @@
     let n = 0;
     const note = text => { if (el('note')) el('note').textContent = text; };
     const tell = m => { if (socket && socket.readyState === 1) socket.send(JSON.stringify(m)); };
-    const board = players => `<div class="score">${players.map(p => `<span>${esc(p.name)}: ${Number(p.score)}</span>`).join('')}</div>`;
+    const TEAMS = [['🔵', 'الفريق الأزرق', 'Blue team'], ['🔴', 'الفريق الأحمر', 'Red team']];
+    const teamName = i => `${TEAMS[i][0]} ${T(TEAMS[i][1], TEAMS[i][2])}`;
+    // teams is [blue points, red points], or null when everyone plays alone
+    const board = (players, teams) => teams
+      ? `<div class="score teams">${teams.map((points, i) => `<span><b>${teamName(i)}: ${Number(points)}</b><small>${players.filter(p => p.team === i).map(p => `<bdi>${esc(p.name)}</bdi>: ${Number(p.score)}`).join('<br>')}</small></span>`).join('')}</div>`
+      : `<div class="score">${players.map(p => `<span>${esc(p.name)}: ${Number(p.score)}</span>`).join('')}</div>`;
+    // the waiting room: one list of players, or one list for each team
+    const person = (m, p, i) => `<p>${i ? '👤' : '👑'} <bdi>${esc(p)}</bdi></p>`;
+    const roster = m => {
+      const header = (title, count) => `<header><h2>${title}</h2><b dir="ltr">${count}</b></header>`;
+      if (!m.teams) return `<div class="group">${header(T('اللاعبون', 'Players'), `${m.players.length}/${Number(m.max)}`)}${m.players.map((p, i) => person(m, p, i)).join('')}</div>`;
+      return TEAMS.map((x, t) => `<div class="group">${header(teamName(t), m.teams.filter(v => v === t).length)}${m.players.map((p, i) => m.teams[i] === t ? person(m, p, i) : '').join('')}
+        ${m.teams[m.you] === t ? '' : `<button class="join" data-team="${t}">${T('انتقل إلى هذا الفريق', 'Move to this team')}</button>`}</div>`).join('');
+    };
     show(`<div class="card"><p>${T('واحد ينشئ غرفة، والبقية يكتبون رمزها. من 2 إلى 6 لاعبين.', 'One player makes a room. The others type its code. 2 to 6 players.')}</p><button class="go" id="make" disabled>${T('أنشئ غرفة', 'Make a room')}</button></div>
       <form id="join"><input id="code" aria-label="${T('رمز الغرفة', 'Room code')}" placeholder="${T('رمز الغرفة', 'Room code')}" inputmode="numeric" maxlength="6"><button class="go" id="jb" disabled>${T('ادخل الغرفة', 'Join room')}</button></form><p id="note" role="status">${T('جارٍ الاتصال…', 'Connecting…')}</p>`);
     el('make').onclick = () => tell({ type: 'create' });
@@ -176,9 +190,12 @@
       const m = JSON.parse(e.data);
       if (m.type === 'room') {
         show(`<div class="card"><p>${T('أعطِ أصحابك هذا الرمز', 'Give your friends this code')}</p><div class="big">${esc(m.code)}</div></div><button class="go" id="copy">${T('📋 انسخ الرمز', 'Copy the code')}</button>
-          <div class="group"><header><h2>${T('اللاعبون', 'Players')}</h2><b dir="ltr">${m.players.length}/${Number(m.max)}</b></header>${m.players.map((p, i) => `<p>${i ? '👤' : '👑'} <bdi>${esc(p)}</bdi></p>`).join('')}</div>
-          ${m.host ? `<button class="go" id="startgame" ${m.players.length < 2 ? 'disabled' : ''}>${T('▶️ ابدأ اللعبة', 'Start the game')}</button>` : ''}
-          <p id="note" role="status">${m.players.length < 2 ? T('بانتظار أصحابك…', 'Waiting for your friends…') : m.host ? T('ابدأ عندما يدخل الجميع.', 'Start when everyone is in.') : T('بانتظار صاحب الغرفة ليبدأ…', 'Waiting for the room owner to start…')}</p>`);
+          ${m.host ? `<div class="modes"><button data-mode="0" aria-pressed="${!m.teams}">${T('👤 كل لاعب لنفسه', 'Everyone alone')}</button><button data-mode="1" aria-pressed="${!!m.teams}">${T('👥 فريقين', 'Two teams')}</button></div>` : ''}
+          ${roster(m)}
+          ${m.host ? `<button class="go" id="startgame" ${m.ready ? '' : 'disabled'}>${T('▶️ ابدأ اللعبة', 'Start the game')}</button>` : ''}
+          <p id="note" role="status">${m.players.length < 2 ? T('بانتظار أصحابك…', 'Waiting for your friends…') : !m.ready ? T('يجب أن يتساوى الفريقان، مثلاً 3 ضد 3.', 'Both teams need the same number of players, like 3 vs 3.') : m.host ? T('ابدأ عندما يدخل الجميع.', 'Start when everyone is in.') : T('بانتظار صاحب الغرفة ليبدأ…', 'Waiting for the room owner to start…')}</p>`);
+        document.querySelectorAll('[data-mode]').forEach(x => x.onclick = () => tell({ type: 'mode', teams: x.dataset.mode === '1' }));
+        document.querySelectorAll('[data-team]').forEach(x => x.onclick = () => tell({ type: 'team', team: Number(x.dataset.team) }));
         el('copy').onclick = async () => {
           try { await navigator.clipboard.writeText(String(m.code)); el('copy').textContent = T('✅ تم النسخ', '✅ Copied'); }
           catch (e) { el('copy').textContent = T('انسخ الرمز يدوياً', 'Copy it by hand'); }
@@ -187,13 +204,13 @@
       }
       else if (m.type === 'left') {
         const scoreboard = document.querySelector('#game .score');
-        if (scoreboard) scoreboard.outerHTML = board(m.players);
+        if (scoreboard) scoreboard.outerHTML = board(m.players, m.teams);
         if (el('msg')) el('msg').textContent = T('خرج لاعب: ', 'A player left: ') + m.name;
       }
       else if (m.type === 'error') note(told(m.text));
       else if (m.type === 'question') {
         n = m.n;
-        show(`${board(m.players)}<p class="dim">${T('سؤال', 'Question')} ${Number(m.n)} ${T('من', 'of')} ${Number(m.of)}</p><div class="card">${m.kind === 'letters' ? tiles(esc(m.text)) : `<div class="ar">${esc(m.text)}</div>`}<div id="time"></div></div>
+        show(`${board(m.players, m.teams)}<p class="dim">${T('سؤال', 'Question')} ${Number(m.n)} ${T('من', 'of')} ${Number(m.of)}</p><div class="card">${m.kind === 'letters' ? tiles(esc(m.text)) : `<div class="ar">${esc(m.text)}</div>`}<div id="time"></div></div>
           <form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب إجابتك بالإنكليزية', 'Type your answer')}"><button class="go">${T('أرسل', 'Send')}</button></form><p id="msg" role="status"></p>`);
         el('f').onsubmit = ev => { ev.preventDefault(); if (el('a').value.trim()) tell({ type: 'answer', n, text: el('a').value }); el('a').value = ''; };
         el('a').focus();
@@ -202,15 +219,21 @@
       else if (m.type === 'result') {
         clearInterval(timer);
         const mine = m.winner === A.user;
-        sfx(mine ? 'ok' : 'bad');
-        show(`${board(m.players)}<div class="card"><p>${m.winner ? (mine ? T('النقطة لك! 🎯', 'Your point!') : T('سبقك ', '') + `<bdi>${esc(m.winner)}</bdi>` + T('', ' got it first')) : T('انتهى الوقت', 'Time is up')}</p><div class="big">${esc(m.en)}</div><div class="ar">${esc(m.ar)}</div></div>`);
+        // in a team game a teammate's point is good news too
+        const me = m.players.find(p => p.name === A.user), ours = !!(m.teams && m.winner && me && m.team === me.team);
+        sfx(mine || ours ? 'ok' : 'bad');
+        const who = `<bdi>${esc(m.winner || '')}</bdi>`;
+        const line = !m.winner ? T('انتهى الوقت', 'Time is up') : mine ? T('النقطة لك! 🎯', 'Your point!') : ours ? T('نقطة لفريقك! 🎯 ', 'Point for your team! ') + who
+          : T('سبقك ', '') + who + T('', ' got it first');
+        show(`${board(m.players, m.teams)}<div class="card"><p>${line}</p><div class="big">${esc(m.en)}</div><div class="ar">${esc(m.ar)}</div></div>`);
         say(m.en);
       } else if (m.type === 'over') {
         const ranked = [...m.players].sort((x, y) => y.score - x.score);
         const winners = ranked.filter(p => p.score === ranked[0].score);
-        const top = winners.length > 1 ? T('تعادل!', 'Draw!') : T('الفائز: ', '') + ranked[0].name + T(' 🏆', ' wins!');
+        let top = winners.length > 1 ? T('تعادل!', 'Draw!') : T('الفائز: ', '') + ranked[0].name + T(' 🏆', ' wins!');
+        if (m.teams) top = m.teams[0] === m.teams[1] ? T('تعادل!', 'Draw!') : T('الفائز: ', '') + teamName(m.teams[0] > m.teams[1] ? 0 : 1) + T(' 🏆', ' wins!');
         socket = null; ws.close(); sfx('win');
-        show(`${board(ranked)}<div class="card"><div class="big">${esc(top)}</div></div><button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`);
+        show(`${board(ranked, m.teams)}<div class="card"><div class="big">${esc(top)}</div></div><button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`);
         el('again').onclick = () => go('Online');
       } else if (m.type === 'ended') { socket = null; ws.close(); ended(m.reason); }
     };
@@ -232,6 +255,9 @@
 body:has(#probar) main{padding-bottom:110px}
 #propop{max-width:min(360px,calc(100vw - 32px));border:0;border-radius:22px;padding:22px 18px;text-align:center;background:#fff7e0;color:#1d1a2b;box-shadow:0 20px 60px #000c}
 #propop::backdrop{background:#000a}#propop .crown{font-size:3.4rem}#propop button{display:block;width:100%;margin:8px 0}#propop #later{background:#0001;color:#1d1a2b;box-shadow:none}
+.modes{display:flex;gap:8px;margin-top:14px}.modes button{flex:1}.modes [aria-pressed="true"]{outline:3px solid #ffd76a}.modes [aria-pressed="false"]{opacity:.65}
+.group .join{width:100%;margin-top:6px}
+.score.teams span{min-width:130px}.score.teams small{display:block;margin-top:4px;font-weight:400;line-height:1.5}
 .plan{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid #b99f6e;border-radius:14px;padding:10px;margin:10px 0}
 .plan.best{border-color:#e08a1e;background:#ffedb8}.plan b{font-size:1.15rem}
 @media (prefers-reduced-motion:reduce){.menu .pro{animation:none}}

@@ -32,6 +32,7 @@ Payment happens in person at school (no online payment). The owner says parent a
 ## Added on 2026-12-01
 - Hard Words (Pro): the 5 most-missed words. Competition (Pro): solo timed run of every round type, best score saved in the browser. Daily streak (free), saved in the browser. Photo hunt is now one CSS-drawn scene (also used in Match picture rounds).
 - Online rooms take 2 to 6 players; the room owner starts. Included in the existing online add-on (the owner has not set a different price).
+- Rooms have two modes, chosen by the room owner: everyone alone, or two teams (blue and red). Teams must be equal to start (1v1, 2v2, 3v3). Team points are stored on the room.
 - The word list is complete at 28; the earlier "40 words" was a mistake.
 
 ## Learn and rule examples

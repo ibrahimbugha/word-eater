@@ -18,7 +18,13 @@ module.exports = function online(server, userFor, options = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1000 });
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
   const all = (room, msg) => room.players.forEach(p => send(p, msg));
-  const scores = room => room.players.map(p => ({ name: p.user, score: p.score }));
+  const scores = room => room.players.map(p => ({ name: p.user, score: p.score, team: p.team }));
+  // team points are kept on the room, so they stay when a teammate drops out
+  const points = room => room.teams ? [...room.points] : null;
+  const size = (room, team) => room.players.filter(p => p.team === team).length;
+  const smaller = room => size(room, 1) < size(room, 0) ? 1 : 0;
+  // teams must be the same size: 1 vs 1, 2 vs 2 or 3 vs 3
+  const ready = room => room.players.length >= 2 && (!room.teams || size(room, 0) === size(room, 1));
 
   function close(room, reason) {
     clearTimeout(room.timer);
@@ -26,10 +32,10 @@ module.exports = function online(server, userFor, options = {}) {
     room.players.forEach(p => { p.room = null; if (reason) send(p, { type: 'ended', reason }); });
   }
   function ask(room) {
-    if (room.i >= room.questions.length) { all(room, { type: 'over', players: scores(room) }); return close(room); }
+    if (room.i >= room.questions.length) { all(room, { type: 'over', players: scores(room), teams: points(room) }); return close(room); }
     const w = room.questions[room.i], shuffled = room.i % 2 === 0;
     room.open = true;
-    all(room, { type: 'question', n: room.i + 1, of: room.questions.length, kind: shuffled ? 'letters' : 'meaning', text: shuffled ? scramble(w.en) : w.ar, seconds: SECONDS, players: scores(room) });
+    all(room, { type: 'question', n: room.i + 1, of: room.questions.length, kind: shuffled ? 'letters' : 'meaning', text: shuffled ? scramble(w.en) : w.ar, seconds: SECONDS, players: scores(room), teams: points(room) });
     room.timer = setTimeout(() => resolve(room, null), SECONDS * 1000);
   }
   function resolve(room, winner) {
@@ -37,8 +43,9 @@ module.exports = function online(server, userFor, options = {}) {
     room.open = false;
     clearTimeout(room.timer);
     if (winner) winner.score++;
+    if (winner && room.teams) room.points[winner.team]++;
     const w = room.questions[room.i++];
-    all(room, { type: 'result', winner: winner ? winner.user : null, en: w.en, ar: w.ar, players: scores(room) });
+    all(room, { type: 'result', winner: winner ? winner.user : null, team: winner ? winner.team : null, en: w.en, ar: w.ar, players: scores(room), teams: points(room) });
     room.timer = setTimeout(() => ask(room), PAUSE);
   }
   function leave(ws) {
@@ -50,12 +57,14 @@ module.exports = function online(server, userFor, options = {}) {
     if (!room.started) return waiting(room);
     // a match goes on while at least two players are left
     if (room.players.length < 2) return close(room, 'The other player left.');
-    all(room, { type: 'left', name: ws.user, players: scores(room) });
+    if (room.teams && (!size(room, 0) || !size(room, 1))) return close(room, 'The other team left.');
+    all(room, { type: 'left', name: ws.user, players: scores(room), teams: points(room) });
   }
   // the waiting room: everyone sees who is in; the first player in the list can start
   function waiting(room) {
     const players = room.players.map(p => p.user);
-    room.players.forEach((p, i) => send(p, { type: 'room', code: room.code, players, host: i === 0, max: MAX }));
+    room.players.forEach((p, i) => send(p, { type: 'room', code: room.code, players, host: i === 0, max: MAX,
+      teams: room.teams ? room.players.map(x => x.team) : null, you: i, ready: ready(room) }));
   }
 
   server.on('upgrade', async (req, socket, head) => {
@@ -98,18 +107,25 @@ module.exports = function online(server, userFor, options = {}) {
       if (m.type === 'create' && !ws.room) {
         let code;
         do code = String(crypto.randomInt(100000, 1000000)); while (rooms.has(code));
-        const room = { code, players: [ws], started: false, i: 0, open: false, questions: shuffle(WORDS).slice(0, COUNT) };
+        const room = { code, players: [ws], teams: false, points: [0, 0], started: false, i: 0, open: false, questions: shuffle(WORDS).slice(0, COUNT) };
         room.timer = setTimeout(() => close(room, 'Nobody started the game. Make a new room.'), 10 * 60 * 1000);
-        ws.score = 0; ws.room = room; rooms.set(code, room);
+        ws.score = 0; ws.team = 0; ws.room = room; rooms.set(code, room);
         waiting(room);
       } else if (m.type === 'join' && !ws.room) {
         const room = rooms.get(String(m.code));
         if (!room || room.started) return send(ws, { type: 'error', text: 'No open room has that code.' });
         if (room.players.length >= MAX) return send(ws, { type: 'error', text: 'That room is full.' });
         if (room.players.some(p => p.user === ws.user)) return send(ws, { type: 'error', text: 'Each player needs their own account.' });
-        ws.score = 0; ws.room = room; room.players.push(ws);
+        ws.score = 0; ws.team = smaller(room); ws.room = room; room.players.push(ws);
         waiting(room);
-      } else if (m.type === 'start' && ws.room && !ws.room.started && ws.room.players[0] === ws && ws.room.players.length >= 2) {
+      } else if (m.type === 'mode' && ws.room && !ws.room.started && ws.room.players[0] === ws) {
+        ws.room.teams = m.teams === true;
+        ws.room.players.forEach((p, i) => p.team = i % 2);
+        waiting(ws.room);
+      } else if (m.type === 'team' && ws.room && !ws.room.started && ws.room.teams && (m.team === 0 || m.team === 1)) {
+        ws.team = m.team;
+        waiting(ws.room);
+      } else if (m.type === 'start' && ws.room && !ws.room.started && ws.room.players[0] === ws && ready(ws.room)) {
         clearTimeout(ws.room.timer);
         ws.room.started = true;
         ask(ws.room);
