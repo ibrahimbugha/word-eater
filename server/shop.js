@@ -55,6 +55,7 @@
     el('top').innerHTML = `<div class="top"><button id="back">${T('رجوع', 'Back')}</button><h2>${T(...TITLES[wanted])}</h2></div>`;
     el('back').onclick = () => go(null);
   }
+  const slogan = () => T('اشترك واستعمله واضمن فوزك 🏆', 'Subscribe, use it and secure your win 🏆');
   const proBadge = () => `<span class="badge">🔒 ${T('برو', 'PRO')}</span>`;
   function button(menu, cls, icon, title, text, onclick) {
     const b = document.createElement('button');
@@ -67,7 +68,7 @@
     const menu = document.querySelector('.menu');
     if (!A.full) menu.querySelectorAll('[data-m]').forEach(b => { if (!FREE.includes(b.dataset.m)) b.querySelector('small').innerHTML = proBadge(); });
     if (!A.full) {
-      button(menu, 'pro', '👑', T('احصل على برو', 'Get Pro'), T(`عندك ${WORDS.length} كلمات فقط من ${A.total}. افتح الباقي!`, `You only have ${WORDS.length} of ${A.total} words. Unlock the rest!`), () => go('Prices'));
+      button(menu, 'pro', '👑', T('احصل على برو', 'Get Pro'), `<strong>${slogan()}</strong><br>` + T(`عندك ${WORDS.length} كلمات فقط من ${A.total}`, `You only have ${WORDS.length} of ${A.total} words`), () => go('Prices'));
       menu.prepend(menu.lastChild);
     }
     button(menu, 'c3', '🌍', T('العب أونلاين', 'Play online'), A.online ? T('تحدَّ صاحبك برمز غرفة', 'Play a friend with a room code') : proBadge(), () => go(A.online ? 'Online' : 'Prices'));
@@ -95,7 +96,7 @@
     played = true;
     const bar = document.createElement('button');
     bar.id = 'probar';
-    bar.innerHTML = T(`👑 ${WORDS.length} من ${A.total} كلمة فقط · <b>احصل على برو</b>`, `👑 Only ${WORDS.length} of ${A.total} words · <b>Get Pro</b>`);
+    bar.innerHTML = `<b>👑 ${slogan()}</b><br><small>` + T(`${WORDS.length} من ${A.total} كلمة فقط · احصل على برو`, `Only ${WORDS.length} of ${A.total} words · Get Pro`) + '</small>';
     bar.onclick = () => go('Prices');
     document.body.append(bar);
   }
@@ -103,7 +104,7 @@
     if (A.full || el('propop')) return;
     const box = document.createElement('dialog');
     box.id = 'propop';
-    box.innerHTML = `<div class="crown" aria-hidden="true">👑</div><h2>${T('أعجبتك اللعبة؟', 'Enjoying the game?')}</h2>
+    box.innerHTML = `<div class="crown" aria-hidden="true">👑</div><h2>${slogan()}</h2>
       <p>${T(`هذه ${WORDS.length} كلمات فقط! مع برو تحصل على كل الـ ${A.total} كلمة وكل الألعاب.`, `That was only ${WORDS.length} words! Pro gives you all ${A.total} words and every game.`)}</p>
       <button class="go" id="buy">${T('أريد برو ⭐', 'I want Pro ⭐')}</button><button id="later">${T('لاحقاً', 'Later')}</button>`;
     document.body.append(box);
@@ -123,7 +124,7 @@
   }
   function prices() {
     const row = (name, price, best) => `<div class="plan${best ? ' best' : ''}">${best ? `<span class="badge">${T('الأوفر 🔥', 'Best deal 🔥')}</span>` : ''}<b>${name}</b><span>${price}</span></div>`;
-    show(`<div class="card"><div class="big">${T('افتح كل شيء 🚀', 'Unlock everything 🚀')}</div>
+    show(`<div class="card"><div class="big">${T('افتح كل شيء 🚀', 'Unlock everything 🚀')}</div><p><b>${slogan()}</b></p>
       <p>${T(`✅ كل الـ ${A.total} كلمة<br>✅ كل الألعاب والمستويات<br>✅ الجرس وفريق ضد فريق`, `✅ All ${A.total} words<br>✅ Every game and level<br>✅ Buzzer and team vs team`)}</p>
       ${row(T('برو + أونلاين', 'Pro + Online'), T('150 ليرة، أو 1 برونز و50 ليرة', '150 <bdi>ليرة</bdi>, or 1 bronze and 50 <bdi>ليرة</bdi>'), true)}
       ${row(T('برو', 'Pro'), T('100 ليرة أو 1 برونز', '100 <bdi>ليرة</bdi> or 1 bronze'))}
