@@ -717,14 +717,15 @@ const GAMES = {
         const text = $('a').value;
         if (!text.trim()) return;
         const exact = clean(text) === clean(w.en);
-        mark(exact);
-        grade(w, exact);
+        const ok = isRight(text, w);
+        mark(ok);
+        grade(w, ok);
         const verdict = exact ? T('ممتاز! كتابتك صحيحة تماماً 🌟', 'Excellent! Spelled perfectly 🌟')
-          : isRight(text, w) ? T('قريبة جداً! قارن الحروف الحمراء.', 'Very close! Compare the red letters.')
+          : ok ? T('✅ صحيح! وهذه الكتابة الصحيحة:', '✅ Correct! Here is the real spelling:')
           : T('لا بأس، قارن كتابتك بالصحيحة.', 'That’s okay. Compare your spelling with the right one.');
         show(`${header()}${bubble(`<p>${verdict}</p>${compare(text, w.en)}<div class="ar">${w.ar}</div>`)}
-          ${exact ? '' : `<button id="retry">${T('🔁 حاول مجدداً', 'Try again')}</button>`}<button class="go" id="n">${T('الكلمة التالية', 'Next word')}</button>`);
-        if (!exact) $('retry').onclick = () => test(w);
+          ${ok ? '' : `<button id="retry">${T('🔁 حاول مجدداً', 'Try again')}</button>`}<button class="go" id="n">${T('الكلمة التالية', 'Next word')}</button>`);
+        if (!ok) $('retry').onclick = () => test(w);
         $('n').onclick = next;
         speak(w.en);
       };
@@ -790,25 +791,24 @@ const GAMES = {
         const ask = `<div class="ar">${w.ar}</div><div style="font-size:2.5rem">${w.pic}</div>`;
         show(`${head}<div class="card">${ask}</div><form id="f"><input id="a" aria-label="${T('إجابتك', 'Your answer')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${T('اكتب الكلمة بالإنكليزية', 'Type the word')}"><button class="go">${T('تحقّق', 'Check')}</button></form><p id="msg" role="status"></p>`);
         $('a').focus();
-        let done = false, wrong = false;
+        let done = false;
         $('f').onsubmit = e => {
           e.preventDefault();
           const text = $('a').value;
           if (done || !text.trim()) return;
-          // only the exact spelling counts (capitals and the dash do not matter)
-          const ok = clean(text) === clean(w.en);
+          done = true;
+          // the word matters most: a close spelling counts, and the real one is shown
+          const ok = isRight(text, w), exact = clean(text) === clean(w.en);
           mark(ok);
-          if (ok) {
-            done = true;
-            $('msg').textContent = wrong ? T('✅ صحيح! سنعيدها بعد قليل لتثبت.', '✅ Right! It will come back soon.') : T('✅ صحيح!', '✅ Correct!');
-            later(() => answer(!wrong), wrong ? 1600 : 700);
-            return;
-          }
-          wrong = true;
-          $('msg').innerHTML = `<p>${T('❌ انتبه للحروف الحمراء، ثم اكتبها صحيحة:', '❌ Look at the red letters, then type it correctly:')}</p>${compare(text, w.en)}`;
-          $('a').value = '';
-          $('a').focus();
           speak(w.en);
+          if (exact) { $('msg').textContent = T('✅ صحيح!', '✅ Correct!'); later(() => answer(true), 700); return; }
+          $('a').disabled = true;
+          $('mic')?.remove();
+          $('msg').innerHTML = `<p>${ok ? T('✅ صحيح! هكذا تُكتب:', '✅ Correct! This is the real spelling:') : T('❌ ليست هي. الكلمة هي:', '❌ Not this one. The word is:')}</p>
+            <div class="big" dir="ltr">${w.en}</div><button class="go" id="n">${T('التالي', 'Next')}</button>`;
+          // the player moves on when ready, so there is time to look at the word
+          $('n').onclick = () => answer(ok);
+          $('n').focus();
         };
       };
       step();
