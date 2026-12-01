@@ -11,5 +11,6 @@ Environment variables (set them in the Render dashboard, never in the code):
 - `DATABASE_URL`: PostgreSQL connection string. For a database outside Render, add `?sslmode=require`.
 - `ADMIN_PASSWORD`: your admin password, 12 characters or more.
 - `NODE_ENV`: `production`
+- `DEMO_ONLY`: set to `1` to run only the free demo before there is a database. It is ignored once `DATABASE_URL` is set.
 
 The admin screen is at `/admin`.

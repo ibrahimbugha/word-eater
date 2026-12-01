@@ -8,7 +8,9 @@ const online = require('./online');
 
 function createApp(env, options = {}) {
   const db = makeDb(env);
-  const ADMIN = env.ADMIN_PASSWORD || '';
+  // without a database nobody can create an account, so no paid account can ever be lost
+  const demoOnly = env.DEMO_ONLY === '1' && !env.DATABASE_URL;
+  const ADMIN = demoOnly ? '' : env.ADMIN_PASSWORD || '';
   if (ADMIN.length < 12) console.warn('ADMIN_PASSWORD is missing or shorter than 12 characters: the admin screen is off.');
   const secure = env.NODE_ENV === 'production' ? '; Secure' : '';
   const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -53,6 +55,7 @@ function createApp(env, options = {}) {
 
   async function api(req, res, url) {
     const body = await readJson(req);
+    if (demoOnly && url === '/api/login') return send(res, 503, { error: 'Accounts are not open yet. You can play the free demo.' });
     if (url === '/api/login') {
       const name = String(body.name || '').trim().toLowerCase(), pass = String(body.password || '').slice(0, 100);
       if (blocked(name)) return send(res, 429, { error: 'Too many tries. Wait 10 minutes.' });

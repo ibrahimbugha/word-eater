@@ -48,6 +48,7 @@ function postgres(url) {
 
 module.exports = env => {
   if (env.DATABASE_URL) return postgres(env.DATABASE_URL);
-  if (env.ALLOW_MEMORY === '1') return memory();
+  // DEMO_ONLY: no database yet, so the server turns accounts off (see server.js)
+  if (env.ALLOW_MEMORY === '1' || env.DEMO_ONLY === '1') return memory();
   throw new Error('DATABASE_URL is missing. Without a database, paid accounts would be lost on every restart.');
 };
