@@ -36,7 +36,7 @@ button.ok{background:#17683f;color:#fff}button.bad{background:#9c2c27;color:#fff
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 input:not([type=checkbox]){width:100%;direction:ltr;text-align:center;font-size:1.25rem;min-height:56px;border:0;border-radius:12px;padding:10px;margin:5px 0;background:#fffaf0;color:var(--ink)}
 input:disabled{opacity:.55}
-.top{display:flex;align-items:center;gap:12px;text-align:left}.top button{margin:0}#voice{margin-left:auto}
+.top{display:flex;align-items:center;gap:12px;text-align:left}.top button{margin:0}#sound{margin-left:auto!important}.top button{padding:8px 10px;font-size:.9rem}.top h2{font-size:1.15rem}
 .card{background:var(--ivory);color:var(--ink);border-radius:20px;border-bottom:7px solid var(--edge);padding:28px 16px 22px;margin:16px 0;min-height:160px;box-shadow:0 18px 34px #0007}
 .big{font-size:2.3rem;line-height:1.25;font-weight:800;overflow-wrap:anywhere}
 .ar{font-size:1.9rem;line-height:1.5;font-weight:600;direction:rtl}
@@ -47,6 +47,8 @@ input:disabled{opacity:.55}
 .name{margin:22px 0 4px}.name .tiles{margin:6px 0}.name .tile{width:44px;height:54px;font-size:1.9rem}
 .menu button{display:block;width:100%;text-align:left;margin:10px 0;padding:14px 18px}
 summary{min-height:48px;padding:12px;cursor:pointer}
+.buzzers{display:flex;gap:10px}.buzzer{flex:1;min-height:150px;font-size:1.4rem;font-weight:600;color:#fff;box-shadow:0 8px 0 #0007}
+.buzzer.p0{background:#b3322c}.buzzer.p1{background:#1f5fae}.buzzer:disabled{opacity:.35}
 .menu b{display:block;font:800 1.35rem/1.4 'Baloo Bhaijaan 2',system-ui,sans-serif}
 .menu small{display:block;font-size:.88rem}
 .menu .hero{background:var(--ivory);color:var(--ink);border-bottom:7px solid var(--edge)}.menu .hero b{font-size:1.9rem}
@@ -214,11 +216,40 @@ if (mic) {
   mic.onFinal(({ text }) => heard(text));
   mic.onState(({ state }) => { const b = $('mic'); if (b) b.textContent = state === 'idle' ? 'Speak answer' : 'Stop listening'; });
 } else micMissing = true;
+let soundOn = true, audio = null;
+try { soundOn = localStorage.getItem('wordEaterSound') !== 'off'; } catch (e) {}
+// [pitch, start, length]
+const SOUNDS = { ok: [[660, 0, .1], [990, .1, .18]], bad: [[220, 0, .15], [165, .13, .25]], buzz: [[440, 0, .09], [880, .07, .16]],
+  tick: [[1200, 0, .04]], win: [[523, 0, .13], [659, .13, .13], [784, .26, .13], [1047, .39, .35]] };
+function sfx(name) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    for (const [freq, at, len] of SOUNDS[name]) {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      o.type = name === 'bad' ? 'sawtooth' : 'triangle';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(name === 'tick' ? .06 : .14, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + len);
+      o.connect(g).connect(audio.destination);
+      o.start(t); o.stop(t + len);
+    }
+  } catch (e) {}
+}
+const soundLabel = () => { const b = $('sound'); if (b) b.textContent = soundOn ? 'Sound on' : 'Sound off'; };
+function toggleSound() {
+  soundOn = !soundOn;
+  try { localStorage.setItem('wordEaterSound', soundOn ? 'on' : 'off'); } catch (e) {}
+  soundLabel();
+  sfx('ok');
+}
 function say(text, voice) {
   if (!voiceOn) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .85; if (voice) u.pitch = .7; speechSynthesis.speak(u); } catch (e) {}
 }
 const speak = t => say(t);
+const mark = ok => sfx(ok ? 'ok' : 'bad');
 const quiet = () => { try { speechSynthesis.cancel(); } catch (e) {} };
 const stopMic = () => mic && mic.active() ? mic.stop().catch(() => {}) : Promise.resolve();
 function heard(text) {
@@ -282,11 +313,14 @@ const go = m => { mode = m; render(); window.scrollTo(0, 0); };
 
 function render() {
   clearInterval(timer);
+  onBuzzKey = null;
   run++;
   document.body.dataset.place = mode === 'Match' ? 'match' : !mode || mode === 'Learn' || mode === 'List' ? 'learn' : 'practice';
   quiet();
-  $('top').innerHTML = `<div class="top">${mode ? `<button id="back">Back</button><h2>${TITLES[mode]}</h2>` : ''}<button id="voice"></button></div>`;
+  $('top').innerHTML = `<div class="top">${mode ? `<button id="back">Back</button><h2>${TITLES[mode]}</h2>` : ''}<button id="sound"></button><button id="voice"></button></div>`;
   $('voice').onclick = toggleVoice;
+  $('sound').onclick = toggleSound;
+  soundLabel();
   voiceLabel();
   if (mode) $('back').onclick = () => go(null);
   if (!mode) return home();
@@ -331,7 +365,7 @@ const show = html => { stopMic(); $('game').innerHTML = html; addMic(); };
 function countdown(sec, end) {
   clearInterval(timer);
   $('time').textContent = '⏱ ' + sec;
-  timer = setInterval(() => { $('time').textContent = '⏱ ' + --sec; if (sec <= 0) { clearInterval(timer); end(); } }, 1000);
+  timer = setInterval(() => { $('time').textContent = '⏱ ' + --sec; if (sec > 0 && sec <= 5) sfx('tick'); if (sec <= 0) { clearInterval(timer); end(); } }, 1000);
 }
 
 // goes through every word once; missed words come back at the end
@@ -358,8 +392,8 @@ function typed(question) {
       e.preventDefault();
       if (solved) return;
       const text = $('a').value;
-      if (isRight(text, w)) { solved = true; grade(w, !missed); $('msg').textContent = spelled(text, w); later(() => next(missed), clean(text) === clean(w.en) ? 700 : 2000); }
-      else { missed = true; $('msg').textContent = '❌ Try again'; }
+      if (isRight(text, w)) { solved = true; mark(true); grade(w, !missed); $('msg').textContent = spelled(text, w); later(() => next(missed), clean(text) === clean(w.en) ? 700 : 2000); }
+      else { missed = true; mark(false); $('msg').textContent = '❌ Try again'; }
     };
     $('skip').onclick = () => {
       if (solved) return;
@@ -408,6 +442,7 @@ function match5(botSec) {
   const board = () => `<div class="score"><span>${names[0]}: ${score[0]}</span><span>${names[1]}: ${score[1]}</span></div>`;
   const finish = () => {
     clearInterval(timer);
+    if (!botSec || score[0] > score[1]) sfx('win');
     const [x, y] = score;
     const title = x === y ? '🤝 Draw!' : botSec ? (x > y ? '🏆 You win!' : 'The computer wins. Rematch?') : `🏆 ${names[x > y ? 0 : 1]} wins!`;
     show(`${board()}<div class="card"><div class="big">${title}</div></div>${missed.size ? '<p>Study these:</p><p>' + [...missed].map(w => `${w.en} = <bdi>${w.ar}</bdi>`).join('<br>') + '</p>' : ''}<button class="go" id="again">New match</button>`);
@@ -428,7 +463,7 @@ function match5(botSec) {
     show(`${board()}<p class="dim">${q.round}, question ${i + 1} of ${list.length}</p><div class="card">${acting ? `<div class="big">${w0.en}</div><div class="ar">${w0.ar}</div>` : q.html}<div id="time"></div></div>
       ${acting ? '<button class="ok" id="got">Team guessed ✔</button>' : '<form id="f"><input id="a" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type, press Enter"></form>'}
       <p id="msg" role="status"></p><button id="pass">Pass</button>`);
-    const claim = (w, side) => { owner.set(w, side); score[side]++; document.querySelector('.score').outerHTML = board(); if (owner.size === q.targets.length) end(); };
+    const claim = (w, side) => { sfx(botSec && side === 1 ? 'bad' : 'ok'); owner.set(w, side); score[side]++; document.querySelector('.score').outerHTML = board(); if (owner.size === q.targets.length) end(); };
     const end = () => {
       if (over) return; over = true; clearInterval(timer);
       stopMic();
@@ -450,7 +485,7 @@ function match5(botSec) {
         const w = match($('a').value);
         $('a').value = '';
         if (w && q.targets.includes(w) && !owner.has(w)) { $('msg').textContent = '✅ ' + w.en; claim(w, botSec ? 0 : q.team); }
-        else $('msg').textContent = '❌ No point';
+        else { sfx('bad'); $('msg').textContent = '❌ No point'; }
       };
     }
     // pass: in a bot match, the bot gets a last chance at what is left
@@ -463,6 +498,7 @@ function match5(botSec) {
     timer = setInterval(() => {
       if (id !== run) return;
       $('time').textContent = '⏱ ' + --left;
+      if (left > 0 && left <= 5) sfx('tick');
       if (botSec && --botIn <= 0) {
         botIn = wait();
         const free = q.targets.filter(w => !owner.has(w));
@@ -480,6 +516,63 @@ function match5(botSec) {
     }, 1000);
   };
   ready();
+}
+
+const BUZZ_KEYS = { KeyA: 0, KeyL: 1 };
+let onBuzzKey = null;
+document.addEventListener('keydown', e => { if (onBuzzKey && !e.repeat && e.code in BUZZ_KEYS) { e.preventDefault(); onBuzzKey(BUZZ_KEYS[e.code]); } });
+function buzzerGame() {
+  run++;
+  const names = ['Player 1', 'Player 2'], score = [0, 0];
+  const list = shuffle(pool()).slice(0, 10).map((w, i) => ({ w, kind: i % 2 ? 'Meaning' : 'Shuffled letters', html: i % 2 ? `<div class="ar">${w.ar}</div>` : tiles(scramble(w.en)) }));
+  let i = 0;
+  const board = () => `<div class="score"><span>${names[0]}: ${score[0]}</span><span>${names[1]}: ${score[1]}</span></div>`;
+  const intro = () => {
+    show(`<div class="card"><div class="big">Buzzer</div><p>Tap your button first, then answer in 10 seconds. If you miss, the other player gets a try.</p><p>On a keyboard, Player 1 presses A and Player 2 presses L.</p></div><button class="go" id="s">Start</button>`);
+    $('s').onclick = question;
+  };
+  const stop = () => { clearInterval(timer); onBuzzKey = null; };
+  const result = (winner, q) => {
+    stop();
+    if (winner !== null) { score[winner]++; sfx('ok'); } else sfx('bad');
+    grade(q.w, winner !== null);
+    show(`${board()}<div class="card"><p>${winner === null ? 'No point' : 'Point for ' + names[winner]}</p><div class="big">${q.w.en}</div><div class="ar">${q.w.ar}</div></div><button class="go" id="n">Next</button>`);
+    say(q.w.en);
+    $('n').onclick = () => { quiet(); i++; question(); };
+  };
+  const clock = (sec, end) => countdown(sec, () => { onBuzzKey = null; end(); });
+  const question = () => {
+    if (i >= list.length) {
+      stop(); sfx('win');
+      show(`${board()}<div class="card"><div class="big">${score[0] === score[1] ? 'Draw!' : names[score[0] > score[1] ? 0 : 1] + ' wins!'}</div></div><button class="go" id="again">Play again</button>`);
+      $('again').onclick = render;
+      return;
+    }
+    waitForBuzz(list[i], [0, 1], 20);
+  };
+  const waitForBuzz = (q, can, sec) => {
+    show(`${board()}<p class="dim">${q.kind}, question ${i + 1} of ${list.length}</p><div class="card">${q.html}<div id="time"></div></div>
+      <div class="buzzers">${[0, 1].map(p => `<button class="buzzer p${p}" data-p="${p}" ${can.includes(p) ? '' : 'disabled'}>${names[p]}</button>`).join('')}</div>`);
+    const buzz = p => { if (!can.includes(p)) return; onBuzzKey = null; sfx('buzz'); answer(q, p, can.filter(x => x !== p)); };
+    document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => buzz(+b.dataset.p));
+    onBuzzKey = buzz;
+    clock(sec, () => result(null, q));
+  };
+  const answer = (q, p, others) => {
+    show(`${board()}<p><b>${names[p]}, answer!</b></p><div class="card">${q.html}<div id="time"></div></div>
+      <form id="f"><input id="a" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type, press Enter"></form><p id="msg" role="status"></p>`);
+    let done = false;
+    const miss = () => { if (done) return; done = true; stop(); if (others.length) { sfx('bad'); waitForBuzz(q, others, 12); } else result(null, q); };
+    $('f').onsubmit = e => {
+      e.preventDefault();
+      const text = $('a').value;
+      if (done || !text.trim()) return;
+      if (isRight(text, q.w)) { done = true; result(p, q); } else miss();
+    };
+    $('a').focus();
+    clock(10, miss);
+  };
+  intro();
 }
 
 const GAMES = {
@@ -523,6 +616,7 @@ const GAMES = {
               if (done) return; done = true;
               b.className = o === w ? 'ok' : 'bad';
               b.textContent += o === w ? ' ✓' : ' ✗';
+              mark(o === w);
               $('msg').textContent = `${w.en} = ${w.ar}`;
               speak(w.en);
               later(() => answer(o === w), o === w ? 700 : 2000);
@@ -542,6 +636,7 @@ const GAMES = {
           if (done || !text.trim()) return;
           done = true;
           const ok = isRight(text, w);
+          mark(ok);
           $('msg').textContent = ok ? spelled(text, w) : '❌ It was: ' + w.en;
           later(() => answer(ok), ok && clean(text) === clean(w.en) ? 700 : 2500);
         };
@@ -554,7 +649,8 @@ const GAMES = {
     const LEVELS = { Easy: 16, Medium: 11, Hard: 7 }; // average seconds the bot needs per word
     show(`<div class="card"><div class="big">Ready to compete?</div><p>Shuffled letters, pictures, word rules, meanings and silent clues.</p><p>The computer team is pretend. It says its answers aloud.</p></div>
       <p>Against the computer:</p>${Object.keys(LEVELS).map(l => `<button data-l="${l}">${l}</button>`).join('')}
-      <p>With real friends:</p><button class="go" id="two">Team vs team</button>`);
+      <p>With real friends:</p><button class="go" id="two">Team vs team</button> <button class="go" id="buzzer">Buzzer</button>`);
+    $('buzzer').onclick = buzzerGame;
     document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => match5(LEVELS[b.dataset.l]));
     $('two').onclick = () => match5(0);
   },
@@ -583,8 +679,8 @@ const GAMES = {
       e.preventDefault();
       if (over) return;
       const text = $('a').value, w = match(text);
-      if (w && targets.includes(w) && !found.has(w)) { found.add(w); grade(w, true); $('msg').textContent = `${spelled(text, w)} (${found.size}/${targets.length})`; }
-      else $('msg').textContent = '❌ Try another';
+      if (w && targets.includes(w) && !found.has(w)) { found.add(w); mark(true); grade(w, true); $('msg').textContent = `${spelled(text, w)} (${found.size}/${targets.length})`; }
+      else { mark(false); $('msg').textContent = '❌ Try another'; }
       $('a').value = '';
       if (found.size === targets.length) end();
     };
@@ -604,6 +700,7 @@ const GAMES = {
       if (over) return;
       const hit = r.list.find(w => w === match($('a').value));
       $('msg').textContent = !hit ? '❌ Not on the list for this rule' : found.has(hit.en) ? 'Already found' : '✅ ' + hit.en;
+      mark(!!hit);
       if (hit) found.add(hit.en);
       $('a').value = '';
       $('count').textContent = `${found.size}/${r.list.length}`;
