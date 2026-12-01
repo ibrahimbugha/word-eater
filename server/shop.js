@@ -123,12 +123,15 @@
     }).observe(el('game'), { childList: true, subtree: true });
   }
   function prices() {
-    const row = (name, price, best) => `<div class="plan${best ? ' best' : ''}">${best ? `<span class="badge">${T('الأوفر 🔥', 'Best deal 🔥')}</span>` : ''}<b>${name}</b><span>${price}</span></div>`;
+    const row = (name, price, tag) => `<div class="plan${tag ? ' best' : ''}">${tag ? `<span class="badge">${tag}</span>` : ''}<b>${name}</b><span>${price}</span></div>`;
     show(`<div class="card"><div class="big">${T('افتح كل شيء 🚀', 'Unlock everything 🚀')}</div><p><b>${slogan()}</b></p>
       <p>${T(`✅ كل الـ ${A.total} كلمة<br>✅ كل الألعاب والمستويات<br>✅ الجرس وفريق ضد فريق`, `✅ All ${A.total} words<br>✅ Every game and level<br>✅ Buzzer and team vs team`)}</p>
-      ${row(T('برو + أونلاين', 'Pro + Online'), T('150 ليرة، أو 1 برونز و50 ليرة', '150 <bdi>ليرة</bdi>, or 1 bronze and 50 <bdi>ليرة</bdi>'), true)}
+      ${row(T('برو + أونلاين', 'Pro + Online'), T('150 ليرة، أو 1 برونز و50 ليرة', '150 <bdi>ليرة</bdi>, or 1 bronze and 50 <bdi>ليرة</bdi>'))}
       ${row(T('برو', 'Pro'), T('100 ليرة أو 1 برونز', '100 <bdi>ليرة</bdi> or 1 bronze'))}
-      ${row(T('إضافة الأونلاين (تحتاج برو)', 'Online add-on (needs Pro)'), T('75 ليرة أو 1 برونز', '75 <bdi>ليرة</bdi> or 1 bronze'))}</div>
+      ${row(T('إضافة الأونلاين (تحتاج برو)', 'Online add-on (needs Pro)'), T('75 ليرة أو 1 برونز', '75 <bdi>ليرة</bdi> or 1 bronze'))}
+      <h2>${T('للفرق 👥', 'For teams 👥')}</h2>
+      ${row(T('اشتراك الفريق: من 4 إلى 6 حسابات برو', 'Team plan: 4 to 6 Pro accounts'), T('300 ليرة أو 3 برونز', '300 <bdi>ليرة</bdi> or 3 bronze'), T('الأوفر للفريق 🔥', 'Best for teams 🔥'))}
+      ${row(T('الأونلاين لكل الفريق (إضافة على اشتراك الفريق)', 'Online for the whole team (added to the team plan)'), T('100 ليرة إضافية', '100 <bdi>ليرة</bdi> extra'))}</div>
       <p>${T('ادفع لصاحب اللعبة في المدرسة، فيعطيك اسماً وكلمة سر. لا يوجد دفع داخل التطبيق.', 'Pay the owner in person at school. You will get a nickname and password. There is no payment inside the app.')}</p>
       ${A.user ? `<p>${T('بعد الدفع أعد تحميل الصفحة.', 'After paying, reload the page.')}</p><button class="go" id="re">${T('إعادة التحميل', 'Reload')}</button>` : `<button class="go" id="in">${T('عندي حساب', 'I have an account')}</button>`}`);
     if (A.user) el('re').onclick = () => location.reload(); else el('in').onclick = () => go('Login');

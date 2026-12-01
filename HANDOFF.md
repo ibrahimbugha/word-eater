@@ -12,6 +12,9 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Full game: 100 ليرة or 1 bronze
 - Online add-on: 75 ليرة or 1 bronze (needs the full game)
 - Bundle: 150 ليرة, or 1 bronze + 50 ليرة
+- Team plan (4 to 6 Pro accounts): 300 ليرة or 3 bronze
+- Team online (whole team, needs the team plan): 100 ليرة. No bronze price given. Owner is considering merging it with the team plan.
+- Teams need no special code: in admin, create each member's own account and tick Full game (+ Online if paid).
 
 ## Where it runs
 - Paid server: https://word-eater.onrender.com (admin at /admin)
