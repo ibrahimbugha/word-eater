@@ -36,6 +36,9 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Rooms have two modes, chosen by the room owner: everyone alone, or two teams (blue and red). Teams must be equal to start (1v1, 2v2, 3v3). Team points are stored on the room.
 - The word list is complete at 28; the earlier "40 words" was a mistake.
 
+## Odd One (added 2026-12-02)
+"Find the odd one out" (اعثر على الدخيل), a school face-off round the owner remembered: tap-only, 10 rounds, Pro. Three words share a topic (4 topic lists for Grade 7 live in the game code), a word type, or a letter rule; one does not. Grade 9 has no topic lists yet, so it only gets type and letter rounds.
+
 ## Grades (added 2026-12-02)
 The current 28 words are Grade 9. Word lines now end with `|pos|grade` (index.html WORDS). Grade 7 is in (45 words from the owner's printed sheet, 15 per unit 4/5/6; I picked the emoji clues, word types and example sentences, so the owner should check them). Grade 8 is still to come: paste it into WORDS with grade 8 and add a SENTENCE entry (with ___) for every new word, or Learn breaks. Accounts have a `grades` column (e.g. "8,9"); old paid accounts were migrated to "9" on start-up. The server only sends the grades an account owns (server/game.js pageFor); the demo is the first 5 Grade 9 words. Admin has one button per grade. The home screen shows a grade picker only when an account owns more than one grade. Online rooms play one grade: the one the room owner has selected, and joiners must own it. shop.js texts say "all N words" using the owned total, and the price screen still says "full game" (wording not decided).
 

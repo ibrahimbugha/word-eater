@@ -479,8 +479,8 @@ let run = 0; // changes on every screen switch, so old delayed actions are ignor
 const later = (fn, ms) => { const id = run; setTimeout(() => { if (id === run) fn(); }, ms); };
 
 // [Arabic, English]
-const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], Examples: ['أمثلة القواعد', 'Rule examples'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'], Listen: ['اسمع واختر', 'Listen and pick'], 'Hard Words': ['كلماتي الصعبة', 'My hard words'], Competition: ['مسابقة تدريبية', 'Practice competition'] };
-const ABOUT = { Listen: ['🎧', 'اسمع الكلمة ثم اختر بدون كتابة', 'Hear the word, then tap the answer'], Competition: ['🏁', 'كل أنواع المسابقة في جولة واحدة', 'Every round type in one go'], 'Hard Words': ['🎯', 'تمرّن على ما تخطئ فيه', 'Practise what you miss'], Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], Examples: ['📖', 'احفظها للكتابة السريعة', 'Study them for speed writing'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'], Teacher: ['🧑‍🏫', 'ميزة تجريبية: يشرح ويصحّح لك', 'Beta: explains and corrects you'] };
+const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], Examples: ['أمثلة القواعد', 'Rule examples'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'], Listen: ['اسمع واختر', 'Listen and pick'], 'Odd One': ['اعثر على الدخيل', 'Find the odd one out'], 'Hard Words': ['كلماتي الصعبة', 'My hard words'], Competition: ['مسابقة تدريبية', 'Practice competition'] };
+const ABOUT = { 'Odd One': ['🕵️', 'ثلاث كلمات تجمعها قاعدة وكلمة دخيلة. اعثر عليها', 'Three words share something, one does not. Find it'], Listen: ['🎧', 'اسمع الكلمة ثم اختر بدون كتابة', 'Hear the word, then tap the answer'], Competition: ['🏁', 'كل أنواع المسابقة في جولة واحدة', 'Every round type in one go'], 'Hard Words': ['🎯', 'تمرّن على ما تخطئ فيه', 'Practise what you miss'], Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], Examples: ['📖', 'احفظها للكتابة السريعة', 'Study them for speed writing'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'], Teacher: ['🧑‍🏫', 'ميزة تجريبية: يشرح ويصحّح لك', 'Beta: explains and corrects you'] };
 const tiles = text => `<div class="tiles" role="img" style="--n:${text.length}" aria-label="${text}">${[...text].map(c => `<span class="tile" aria-hidden="true">${c}</span>`).join('')}</div>`;
 const go = m => { mode = m; render(); window.scrollTo(0, 0); };
 
@@ -1006,6 +1006,48 @@ const GAMES = {
     $('buzzer').onclick = buzzerGame;
     document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => match5(LEVELS[b.dataset.l]));
     $('two').onclick = () => match5(0);
+  },
+  'Odd One'() {
+    // three words share a rule (a topic, a word type or a letter), one does not. Tap the odd one. No typing.
+    const TOPICS = [
+      [['طعام وشراب', 'Food and drink'], ['Cream', 'Sugar', 'Salt', 'Coffee', 'Tea', 'Salad', 'Fruit', 'Vegetables', 'Pasta']],
+      [['مواصلات', 'Transport'], ['Airplane', 'Boat', 'Bus', 'Motorcycle', 'Cable Car', 'Truck', 'Horse']],
+      [['أشياء في البيت', 'Things at home'], ['Couch', 'Chair', 'Lamp', 'Clock', 'Bathtub', 'Sink', 'Freezer']],
+      [['تواصل وإعلام', 'Communication and media'], ['Letter', 'Text Message', 'E-mail', 'Radio', 'News', 'Internet']]
+    ];
+    const list = pool();
+    const groups = [];
+    for (const [label, names] of TOPICS) { const hits = list.filter(w => names.includes(w.en)); if (hits.length >= 3) groups.push({ text: T(...label), hits }); }
+    for (const r of huntRules(list)) if (r.list.length >= 3) groups.push({ text: ruleText(r), hits: r.list, letter: r.kind !== 'type' });
+    // topics and word types come up more often than letter rules
+    const strong = groups.filter(g => !g.letter);
+    if (!groups.length || list.length < 4) { show(`<div class="card"><p>${T('الكلمات قليلة. شغّل كلمات أكثر من قائمة الكلمات.', 'These words are too few. Turn on more words in the word list.')}</p></div>`); return; }
+    const ROUNDS = 10;
+    let i = 0, score = 0;
+    const step = () => {
+      if (i >= ROUNDS) { show(`<div class="card"><div class="big" dir="ltr">🕵️ ${score}/${ROUNDS}</div></div><button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`); $('again').onclick = render; sfx('win'); return; }
+      const from = strong.length && Math.random() < 0.65 ? strong : groups, g = from[Math.floor(Math.random() * from.length)];
+      const odd = shuffle(list.filter(w => !g.hits.includes(w)))[0];
+      if (!odd) { i++; return step(); }
+      const choices = shuffle([...shuffle(g.hits).slice(0, 3), odd]);
+      show(`<p class="dim" dir="ltr">${i + 1}/${ROUNDS}</p><div class="card"><div class="big" aria-hidden="true">🕵️</div><p>${T('أيّها الدخيل؟', 'Which one is the odd one out?')}</p></div><div class="opts" id="o"></div><p id="msg" role="status"></p>`);
+      let done = false;
+      choices.forEach(w => {
+        const b = document.createElement('button');
+        b.innerHTML = `${ltr(w.en)}<br><small>${w.ar}</small>`;
+        b.onclick = () => {
+          if (done) return; done = true;
+          const right = w === odd;
+          b.className = right ? 'ok' : 'bad';
+          mark(right);
+          if (right) { score++; practised(); }
+          $('msg').innerHTML = `${right ? '✅' : '❌'} ${T('الثلاث الأخريات: ', 'The other three: ')}${g.text}${right ? '' : `<br>${T('الدخيل هو ', 'The odd one was ')}${ltr(odd.en)}`}`;
+          later(() => { i++; step(); }, right ? 1500 : 3000);
+        };
+        $('o').append(b);
+      });
+    };
+    step();
   },
   Listen() {
     // hear a word, then tap: odd rounds pick the meaning, even rounds pick the spelling. No typing.
