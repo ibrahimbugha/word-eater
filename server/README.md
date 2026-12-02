@@ -17,3 +17,4 @@ The admin screen is at `/admin`.
 
 - **Lock account:** the player is removed from online play at once, can't log in, and an open game page drops to the demo within about a minute. **Unlock account** brings it back (they log in again).
 - **Reset device:** lets the player log in on a new phone or browser.
+- **Grade 7 / 8 / 9 buttons:** give or take away a grade bundle. Players only get the words of grades they own. Removing the last grade also removes Online. Old accounts that had the full game count as Grade 9.

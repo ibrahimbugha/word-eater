@@ -9,6 +9,7 @@ The free demo is the first 5 words (DEMO_WORDS in server/game.js). Demo players 
 Payment happens in person at school (no online payment). The owner says parent and school approved selling.
 
 ## Prices
+(Decided 2026-12-02: every grade bundle below is sold separately, 100 ليرة / 1 bronze each. The Online add-on is bought once and covers every grade the player owns.)
 - Full game: 100 ليرة or 1 bronze
 - Online add-on: 75 ليرة or 1 bronze (needs the full game)
 - Bundle: 150 ليرة, or 1 bronze + 50 ليرة
@@ -35,6 +36,9 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Rooms have two modes, chosen by the room owner: everyone alone, or two teams (blue and red). Teams must be equal to start (1v1, 2v2, 3v3). Team points are stored on the room.
 - The word list is complete at 28; the earlier "40 words" was a mistake.
 
+## Grades (added 2026-12-02)
+The current 28 words are Grade 9. Word lines now end with `|pos|grade` (index.html WORDS). Grade 7 and 8 lists are still to come from the owner: paste them into WORDS with grade 7 or 8 and fill the unit and word type. Accounts have a `grades` column (e.g. "8,9"); old paid accounts were migrated to "9" on start-up. The server only sends the grades an account owns (server/game.js pageFor); the demo is the first 5 Grade 9 words. Admin has one button per grade. The home screen shows a grade picker only when an account owns more than one grade. Not done yet: online rooms still draw from every grade (server/online.js), and shop.js texts say "all N words" using the owned total.
+
 ## Learn and rule examples
 Learn has 4 steps per word: three multiple-choice (English to Arabic, Arabic to English, pick the right spelling), then typing the word. Owner's latest rule: focus on knowing the word, not on typing. A close spelling (the same typo tolerance as the games, match()) counts as correct and the real spelling is shown. No forced retyping. The teacher follows the same rule. The owner does not want fill-in-the-blank. "Examples" (Pro) lists the words for each starts-with / ends-with / contains rule and can start a Word Hunt on that rule.
 
@@ -47,7 +51,7 @@ Not tested: the live Neon accounts, real phones, Safari, voice, sound.
 
 Also tested after the Arabic update: Arabic default, English switch, 5-word demo, Pro reminders.
 
-Tested after the 5 new features and team mode (local copy, all suites passed): streak across days, Hard Words, Practice competition, photo layout at 320 to 900 px, rooms of up to 6 browser windows including 3 vs 3. Last pushed code: 08fe3b6, Render deploy live. Still untested: real phones, Safari, voice, sound.
+Tested after the 5 new features and team mode (local copy, all suites passed): streak across days, Hard Words, Practice competition, photo layout at 320 to 900 px, rooms of up to 6 browser windows including 3 vs 3. Also added after that: word-type rules (noun/verb/adjective/adverb) and the Listen and pick game (Pro, untested on real phones). Still untested: real phones, Safari, voice, sound.
 
 ## Still to do
 1. Owner: reset the Neon database password and put the new DATABASE_URL into Render himself (not confirmed yet).

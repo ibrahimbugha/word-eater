@@ -11,7 +11,7 @@ function cut(from, to) {
 }
 const wordBlock = cut('const WORDS = `', "`.split('\\n')");
 const lines = wordBlock.slice(wordBlock.indexOf('`') + 1, wordBlock.lastIndexOf('`')).split('\n');
-const WORDS = lines.map(l => { const [en, ar, pic, u] = l.split('|'); return { en, ar, pic, u }; });
+const WORDS = lines.map(l => { const [en, ar, pic, u, pos, g] = l.split('|'); return { en, ar, pic, u, pos, g }; });
 const sentenceBlock = cut('const SENTENCE = {', '\n};');
 const SENTENCE = JSON.parse(sentenceBlock.slice(sentenceBlock.indexOf('{'), -1));
 
@@ -21,18 +21,22 @@ const match = new Function('WORDS', 'clean', rules + '\nreturn match;')(WORDS, c
 
 // the free demo is the first words of the list
 const DEMO_WORDS = 5;
-// People who have not paid are only ever sent the demo words.
+const DEMO_GRADE = '9';
+// People only ever get the grades they bought; with none, they get the first demo words of Grade 9.
 function pageFor(access) {
   let out = page;
-  if (!access.full) {
-    const demo = lines.slice(0, DEMO_WORDS);
-    const sentences = Object.fromEntries(WORDS.slice(0, DEMO_WORDS).map(w => [w.en, SENTENCE[w.en]]));
-    out = out.replace(wordBlock, () => 'const WORDS = `' + demo.join('\n') + "`.split('\\n')")
+  const owned = access.full ? access.grades || [DEMO_GRADE] : [];
+  const mine = lines.filter((l, i) => owned.includes(WORDS[i].g));
+  const demoIdx = WORDS.map((w, i) => i).filter(i => WORDS[i].g === DEMO_GRADE).slice(0, DEMO_WORDS);
+  const keep = access.full ? mine : demoIdx.map(i => lines[i]);
+  const keepWords = access.full ? WORDS.filter(w => owned.includes(w.g)) : demoIdx.map(i => WORDS[i]);
+  if (keep.length !== lines.length) {
+    const sentences = Object.fromEntries(keepWords.map(w => [w.en, SENTENCE[w.en]]));
+    out = out.replace(wordBlock, () => 'const WORDS = `' + keep.join('\n') + "`.split('\\n')")
       .replace(sentenceBlock, () => 'const SENTENCE = ' + JSON.stringify(sentences) + ';');
   }
-  // the demo word list has no empty units
-  out = out.replace("['4', '5', '6'].map(u =>", "['4', '5', '6'].filter(u => WORDS.some(w => w.u === u)).map(u =>");
-  const json = JSON.stringify({ ...access, total: WORDS.length }).replace(/</g, '\\u003c');
+  const total = access.full ? keepWords.length : WORDS.filter(w => w.g === DEMO_GRADE).length;
+  const json = JSON.stringify({ ...access, total }).replace(/</g, '\\u003c');
   return out
     // the paid version needs internet, so no offline copy is saved
     .replace("if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');", '')

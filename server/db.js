@@ -1,5 +1,5 @@
 // All saved data: accounts. PostgreSQL in real use; memory only for local tests.
-const FIELDS = ['pass', 'full_game', 'online', 'active', 'device', 'session'];
+const FIELDS = ['pass', 'full_game', 'grades', 'online', 'active', 'device', 'session'];
 
 function memory() {
   const rows = new Map();
@@ -8,9 +8,10 @@ function memory() {
     get: async name => rows.has(name) ? { ...rows.get(name) } : null,
     bySession: async s => { const r = [...rows.values()].find(r => r.session === s); return r ? { ...r } : null; },
     list: async () => [...rows.values()].map(r => ({ ...r })).sort((a, b) => a.name.localeCompare(b.name)),
-    create: async (name, pass, full_game, online) => {
+    // grades: the grades bought, like "8,9". full_game is true when there is at least one.
+    create: async (name, pass, grades, online) => {
       if (rows.has(name)) return false;
-      rows.set(name, { name, pass, full_game, online, active: true, device: null, session: null });
+      rows.set(name, { name, pass, full_game: !!grades, grades, online, active: true, device: null, session: null });
       return true;
     },
     update: async (name, change) => { const r = rows.get(name); if (r) Object.assign(r, change); return !!r; },
@@ -33,11 +34,14 @@ function postgres(url) {
   return {
     init: () => q(`CREATE TABLE IF NOT EXISTS word_eater_accounts (
       name text PRIMARY KEY, pass text NOT NULL, full_game boolean NOT NULL, online boolean NOT NULL,
-      active boolean NOT NULL DEFAULT true, device text, session text UNIQUE)`),
+      active boolean NOT NULL DEFAULT true, device text, session text UNIQUE)`)
+      // older accounts bought the only list there was, which is Grade 9
+      .then(() => q("ALTER TABLE word_eater_accounts ADD COLUMN IF NOT EXISTS grades text NOT NULL DEFAULT ''"))
+      .then(() => q("UPDATE word_eater_accounts SET grades='9' WHERE full_game AND grades=''")),
     get: async name => (await q('SELECT * FROM word_eater_accounts WHERE name=$1', [name])).rows[0] || null,
     bySession: async s => (await q('SELECT * FROM word_eater_accounts WHERE session=$1', [s])).rows[0] || null,
     list: async () => (await q('SELECT * FROM word_eater_accounts ORDER BY name')).rows,
-    create: async (name, pass, full, online) => (await q('INSERT INTO word_eater_accounts(name,pass,full_game,online) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [name, pass, full, online])).rowCount === 1,
+    create: async (name, pass, grades, online) => (await q('INSERT INTO word_eater_accounts(name,pass,full_game,grades,online) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [name, pass, !!grades, grades, online])).rowCount === 1,
     update: async (name, change) => {
       const keys = Object.keys(change).filter(k => FIELDS.includes(k));
       return (await q(`UPDATE word_eater_accounts SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(',')} WHERE name=$1`, [name, ...keys.map(k => change[k])])).rowCount === 1;

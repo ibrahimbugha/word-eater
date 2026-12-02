@@ -43,7 +43,10 @@ function createApp(env, options = {}) {
     const u = await db.bySession(sha(c.session));
     return u && u.active && u.device === sha(c.device) ? u : null;
   };
-  const accessOf = u => ({ user: u ? u.name : null, full: !!(u && u.full_game), online: !!(u && u.full_game && u.online) });
+  const GRADES = ['7', '8', '9'];
+  // accounts made before grades existed bought the only list there was, Grade 9
+  const gradesOf = u => !u || !u.full_game ? [] : (String(u.grades || '').split(',').filter(g => GRADES.includes(g)).sort().length ? String(u.grades).split(',').filter(g => GRADES.includes(g)).sort() : ['9']);
+  const accessOf = u => ({ user: u ? u.name : null, full: gradesOf(u).length > 0, grades: gradesOf(u), online: !!(u && gradesOf(u).length && u.online) });
   const adminSessions = new Map();
   const isAdmin = req => adminSessions.get(sha(cookies(req).admin || '')) > Date.now();
 
@@ -91,23 +94,30 @@ function createApp(env, options = {}) {
     if (!isAdmin(req)) return send(res, 401, { error: 'Log in as admin.' });
     const name = String(body.name || '').trim().toLowerCase();
     if (url === '/api/admin/list') {
-      return send(res, 200, { accounts: (await db.list()).map(u => ({ name: u.name, full: u.full_game, online: u.online, active: u.active, device: !!u.device })) });
+      return send(res, 200, { accounts: (await db.list()).map(u => ({ name: u.name, full: u.full_game, grades: gradesOf(u), online: u.online, active: u.active, device: !!u.device })) });
     }
     if (url === '/api/admin/create') {
       const pass = String(body.password || '');
       if (!NAME.test(name)) return send(res, 400, { error: 'Nickname: 3 to 20 English letters, numbers, - or _.' });
       if (pass.length < 6 || pass.length > 100) return send(res, 400, { error: 'Password: at least 6 characters.' });
-      // online play is an add-on: it always needs the full game
-      const full = !!body.full, extra = full && !!body.online;
-      if (!(await db.create(name, await hash(pass), full, extra))) return send(res, 409, { error: 'That nickname is taken.' });
+      // online play is an add-on: it always needs at least one grade
+      const grades = (Array.isArray(body.grades) ? body.grades : body.full ? ['9'] : []).filter(g => GRADES.includes(g)).sort(), extra = grades.length > 0 && !!body.online;
+      if (!(await db.create(name, await hash(pass), grades.join(','), extra))) return send(res, 409, { error: 'That nickname is taken.' });
       return send(res, 200, { ok: true });
     }
     if (url === '/api/admin/change') {
       const user = await db.get(name);
       if (!user) return send(res, 404, { error: 'No such account.' });
       const change = {};
-      if (body.action === 'full') Object.assign(change, user.full_game ? { full_game: false, online: false } : { full_game: true });
-      else if (body.action === 'online') { if (!user.full_game) return send(res, 400, { error: 'Give the full game first.' }); change.online = !user.online; }
+      if (body.action === 'grade' || body.action === 'full') {
+        // one grade bought or taken away; with no grade left there is no online play either
+        const g = body.action === 'full' ? '9' : String(body.grade || '');
+        if (!GRADES.includes(g)) return send(res, 400, { error: 'Grade 7, 8 or 9.' });
+        const have = gradesOf(user), next = (have.includes(g) ? have.filter(x => x !== g) : [...have, g]).sort();
+        Object.assign(change, { grades: next.join(','), full_game: next.length > 0 }, next.length ? {} : { online: false });
+        change.shrunk = next.length < have.length;
+      }
+      else if (body.action === 'online') { if (!user.full_game) return send(res, 400, { error: 'Give a grade first.' }); change.online = !user.online; }
       else if (body.action === 'active') Object.assign(change, { active: !user.active, session: null });
       else if (body.action === 'reset') Object.assign(change, { device: null, session: null });
       else if (body.action === 'password') {
@@ -115,9 +125,11 @@ function createApp(env, options = {}) {
         if (pass.length < 6 || pass.length > 100) return send(res, 400, { error: 'Password: at least 6 characters.' });
         Object.assign(change, { pass: await hash(pass), session: null });
       } else return send(res, 400, { error: 'Unknown action.' });
+      const shrunk = change.shrunk;
+      delete change.shrunk;
       await db.update(name, change);
       // anything that takes access away also removes the player from an online game right now
-      if (change.session === null || change.full_game === false || change.online === false) {
+      if (change.session === null || change.full_game === false || change.online === false || shrunk) {
         live.kick(name, change.active === false ? 'Your account was locked. Ask the owner.' : 'Your account was changed. Reload the game.');
       }
       return send(res, 200, { ok: true });

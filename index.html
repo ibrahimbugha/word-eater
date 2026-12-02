@@ -118,35 +118,40 @@ button:active{scale:.97}button:disabled{opacity:.55;cursor:wait}
 <div id="game"></div>
 </main>
 <script>
-// [english, arabic, picture clue, unit, word type]
-const WORDS = `Allow|يسمح|✅🚪|4|verb
-Insurance|تأمين|🛡️🚗|4|noun
-Fined|يغرم|👮🧾|4|verb
-Income|دخل مالي|💼💵|4|noun
-Long-term|طويل الأمد|📅➡️🔟|4|adjective
-Benefit|فائدة|👍🎁|4|noun
-Assumed|افترض|🤔💭|4|verb
-Similar|متشابه|👯|4|adjective
-Degradation|تدهور|📉🥀|4|noun
-Renewable|متجدد|♻️☀️|4|adjective
-Sustainable|مستدام|🌱🌍|4|adjective
-Awareness|وعي|🧠💡|5|noun
-Collaborate|يتعاون|🤝|5|verb
-Outline|مخطط / يحدد / يرسم|📝📋|5|noun/verb
-Priority|أولوية|🥇☝️|5|noun
-Extremely|بشدة|🔥🔥🔥|5|adverb
-Available|متوفر|🛒🟢|5|adjective
-Investment|استثمار|🪙📈|5|noun
-Regret|يندم|😔⏪|5|verb
-Genius|عبقري|🤓🧠|6|noun
-Frustrates|يحبط / يزعج|😤|6|verb
-Experiments|تجارب|🧪🔬|6|noun
-Prove|يثبت / يبرهن|🔍✔️|6|verb
-Footsteps|خطوات|👣|6|noun
-Specifically|بشكل محدد|🎯|6|adverb
-Graduated|متخرج|🎓|6|adjective
-Instrument|آلة موسيقية|🎸🎹|6|noun
-Performance|أداء / عمل|🎭👏|6|noun`.split('\n').map(l => { const [en, ar, pic, u, pos] = l.split('|'); return { en, ar, pic, u, pos }; });
+// [english, arabic, picture clue, unit, word type, grade]
+const WORDS = `Allow|يسمح|✅🚪|4|verb|9
+Insurance|تأمين|🛡️🚗|4|noun|9
+Fined|يغرم|👮🧾|4|verb|9
+Income|دخل مالي|💼💵|4|noun|9
+Long-term|طويل الأمد|📅➡️🔟|4|adjective|9
+Benefit|فائدة|👍🎁|4|noun|9
+Assumed|افترض|🤔💭|4|verb|9
+Similar|متشابه|👯|4|adjective|9
+Degradation|تدهور|📉🥀|4|noun|9
+Renewable|متجدد|♻️☀️|4|adjective|9
+Sustainable|مستدام|🌱🌍|4|adjective|9
+Awareness|وعي|🧠💡|5|noun|9
+Collaborate|يتعاون|🤝|5|verb|9
+Outline|مخطط / يحدد / يرسم|📝📋|5|noun/verb|9
+Priority|أولوية|🥇☝️|5|noun|9
+Extremely|بشدة|🔥🔥🔥|5|adverb|9
+Available|متوفر|🛒🟢|5|adjective|9
+Investment|استثمار|🪙📈|5|noun|9
+Regret|يندم|😔⏪|5|verb|9
+Genius|عبقري|🤓🧠|6|noun|9
+Frustrates|يحبط / يزعج|😤|6|verb|9
+Experiments|تجارب|🧪🔬|6|noun|9
+Prove|يثبت / يبرهن|🔍✔️|6|verb|9
+Footsteps|خطوات|👣|6|noun|9
+Specifically|بشكل محدد|🎯|6|adverb|9
+Graduated|متخرج|🎓|6|adjective|9
+Instrument|آلة موسيقية|🎸🎹|6|noun|9
+Performance|أداء / عمل|🎭👏|6|noun|9`.split('\n').map(l => { const [en, ar, pic, u, pos, g] = l.split('|'); return { en, ar, pic, u, pos, g }; });
+// grades: the paid page only holds the grades the account owns; one grade is on screen at a time
+const GRADES = [...new Set(WORDS.map(w => w.g))].sort();
+let curGrade = GRADES[GRADES.length - 1];
+try { const g = localStorage.getItem('wordEaterGrade'); if (GRADES.includes(g)) curGrade = g; } catch (e) {}
+const gradeWords = () => WORDS.filter(w => w.g === curGrade);
 
 const $ = id => document.getElementById(id);
 // Arabic is the default language; T picks the text for the current one
@@ -199,7 +204,7 @@ const SENTENCE = {
  "Performance": "The team gave a great ___.",
  "Footsteps": "He followed in his father's ___."
 };
-const pool = () => WORDS.filter(w => !off.has(w.en));
+const pool = () => gradeWords().filter(w => !off.has(w.en));
 const MIN = 4; // a game needs at least this many words
 
 // typo tolerance: number of wrong / missing / extra / swapped letters
@@ -408,7 +413,7 @@ function render() {
   if (pool().length < MIN) { show(`<div class="card"><p>${T(`شغّل ${MIN} كلمات على الأقل لتلعب.`, `Turn on at least ${MIN} words to play.`)}</p></div><button class="go" id="open">${T('افتح قائمة الكلمات', 'Open word list')}</button>`); $('open').onclick = () => go('List'); return; }
   GAMES[mode]();
 }
-const known = () => WORDS.filter(w => progress[w.en] && progress[w.en].lv === 4).length;
+const known = () => gradeWords().filter(w => progress[w.en] && progress[w.en].lv === 4).length;
 const streakLine = () => {
   const n = streakDays();
   if (!n) return T('🔥 تمرّن اليوم لتبدأ سلسلة أيامك', '🔥 Practise today to start your streak');
@@ -419,20 +424,22 @@ const menuButton = (m, cls, icon, title, text) => `<button class="${cls}" data-m
 function home() {
   show(`<h1 class="name" aria-label="Word Eater"><span aria-hidden="true">${tiles('WORD')}${tiles('EATER')}</span></h1>
     <p class="tagline">${T('احفظ الكلمات وأنت تلعب 😋', 'Learn the words while you play 😋')}</p>
-    <div class="myprogress"><span>${T(`⭐ تقدّمك: أتقنت ${known()} من ${WORDS.length}`, `⭐ Your progress: ${known()} of ${WORDS.length} mastered`)}</span><progress aria-label="${T('الكلمات المتقنة', 'Mastered words')}" max="${WORDS.length}" value="${known()}"></progress><span id="streak">${streakLine()}</span></div><div class="menu">
+    ${GRADES.length > 1 ? `<div class="chips">${GRADES.map(g => `<button data-g="${g}" aria-pressed="${g === curGrade}">${T('الصف', 'Grade')} ${g}</button>`).join('')}</div>` : ''}
+    <div class="myprogress"><span>${T(`⭐ تقدّمك: أتقنت ${known()} من ${gradeWords().length}`, `⭐ Your progress: ${known()} of ${gradeWords().length} mastered`)}</span><progress aria-label="${T('الكلمات المتقنة', 'Mastered words')}" max="${gradeWords().length}" value="${known()}"></progress><span id="streak">${streakLine()}</span></div><div class="menu">
     ${menuButton('Learn', 'c1', '🧠', T(...TITLES.Learn), T('ابدأ من هنا', 'Start here'))}
     ${menuButton('Match', 'c2', '⚔️', T(...TITLES.Match), T('تحدَّ الكمبيوتر أو أصحابك', 'Play against the computer or friends'))}
     <div class="grid">${Object.keys(ABOUT).map((m, i) => menuButton(m, 'g' + i, ABOUT[m][0], T(...TITLES[m]), T(ABOUT[m][1], ABOUT[m][2]))).join('')}
-    ${menuButton('List', 'g5', '📋', T(...TITLES.List), T(`${pool().length} من ${WORDS.length} كلمة مفعّلة`, `${pool().length} of ${WORDS.length} words are on`))}</div></div>
+    ${menuButton('List', 'g5', '📋', T(...TITLES.List), T(`${pool().length} من ${gradeWords().length} كلمة مفعّلة`, `${pool().length} of ${gradeWords().length} words are on`))}</div></div>
     <button id="lang" lang="${T('en', 'ar')}">🌐 ${T('English', 'العربية')}</button>`);
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => go(b.dataset.m));
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { curGrade = b.dataset.g; try { localStorage.setItem('wordEaterGrade', curGrade); } catch (e) {} home(); });
   $('lang').onclick = () => setLang(T('en', 'ar'));
 }
 function wordList() {
   const draw = () => {
     show(`<p>${T('أطفئ الكلمات التي لم تدرسها بعد. الألعاب تستخدم الكلمات المفعّلة فقط.', "Turn off the words you haven't finished yet. Games use only the words that are on.")}</p>
-      <div class="sticky" role="status"><b>${T(`${pool().length} من ${WORDS.length} كلمة مفعّلة`, `${pool().length} of ${WORDS.length} words are on`)}</b></div>
-      ${['4', '5', '6'].map(u => { const list = WORDS.filter(w => w.u === u), all = list.every(w => !off.has(w.en));
+      <div class="sticky" role="status"><b>${T(`${pool().length} من ${gradeWords().length} كلمة مفعّلة`, `${pool().length} of ${gradeWords().length} words are on`)}</b></div>
+      ${[...new Set(gradeWords().map(w => w.u))].sort().map(u => { const list = gradeWords().filter(w => w.u === u), all = list.every(w => !off.has(w.en));
         return `<section class="group"><header><h2>${T('الوحدة', 'Unit')} ${u}</h2><button data-u="${u}">${all ? T('أطفئ الوحدة', 'Turn unit off') : T('شغّل الوحدة', 'Turn unit on')}</button></header>
         ${list.map(w => `<label class="row"><input type="checkbox" data-w="${w.en}" ${off.has(w.en) ? '' : 'checked'}><span>${w.en}</span><bdi>${w.ar}</bdi></label>`).join('')}</section>`; }).join('')}
       <button class="go" id="done">${T('تم', 'Done')}</button>`);
@@ -443,7 +450,7 @@ function wordList() {
       document.querySelector(`[data-w="${key}"]`).focus({ preventScroll: true });
     });
     document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => {
-      const list = WORDS.filter(w => w.u === b.dataset.u), all = list.every(w => !off.has(w.en));
+      const list = gradeWords().filter(w => w.u === b.dataset.u), all = list.every(w => !off.has(w.en));
       list.forEach(w => all ? off.add(w.en) : off.delete(w.en));
       saveOff();
       const y = scrollY; draw(); scrollTo(0, y);
@@ -979,9 +986,9 @@ const GAMES = {
   Examples() {
     const KINDS = { 'end with': ['تنتهي بـ', 'Ends with'], 'start with': ['تبدأ بـ', 'Starts with'], contain: ['فيها', 'Contains'], type: ['النوع', 'Word type'] };
     const draw = () => {
-      const letters = (seen.kind === 'type' ? Object.keys(TYPES) : [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']).filter(c => wordsFor(WORDS, seen.kind, c).length);
+      const letters = (seen.kind === 'type' ? Object.keys(TYPES) : [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']).filter(c => wordsFor(gradeWords(), seen.kind, c).length);
       if (!letters.includes(seen.letter)) seen.letter = letters[0];
-      const list = wordsFor(WORDS, seen.kind, seen.letter);
+      const list = wordsFor(gradeWords(), seen.kind, seen.letter);
       const canPractise = wordsFor(pool(), seen.kind, seen.letter).length >= 2;
       show(`<p>${T('اختر القاعدة والحرف، واحفظ الأمثلة. اضغط على الكلمة لتسمعها.', 'Pick a rule and a letter, then study the examples. Tap a word to hear it.')}</p>
         <div class="chips">${Object.keys(KINDS).map(k => `<button data-k="${k}" aria-pressed="${k === seen.kind}">${T(...KINDS[k])}</button>`).join('')}</div>

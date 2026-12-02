@@ -245,7 +245,7 @@
       const r = await fetch('/api/me', { cache: 'no-store' });
       if (!r.ok) return;
       const now = await r.json();
-      if (now.user !== A.user || now.full !== A.full || now.online !== A.online) location.reload();
+      if (now.user !== A.user || now.full !== A.full || now.online !== A.online || String(now.grades) !== String(A.grades)) location.reload();
     } catch (e) {}
   }
   document.head.insertAdjacentHTML('beforeend', `<style>
