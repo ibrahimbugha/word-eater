@@ -18,3 +18,4 @@ The admin screen is at `/admin`.
 - **Lock account:** the player is removed from online play at once, can't log in, and an open game page drops to the demo within about a minute. **Unlock account** brings it back (they log in again).
 - **Reset device:** lets the player log in on a new phone or browser.
 - **Grade 7 / 8 / 9 buttons:** give or take away a grade bundle. Players only get the words of grades they own. Removing the last grade also removes Online. Old accounts that had the full game count as Grade 9.
+- **New owner panel (2026-12-02):** /admin now looks like the Mafia game's panel (dark, gold, Arabic RTL). Tap an account to give or take grades, switch Online, lock, reset the device or set a new password. A new account or new password opens a "copy login message" box, because the password is only known at that moment. There is a password generator and an account search.

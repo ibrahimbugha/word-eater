@@ -1,37 +1,68 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Word Eater admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0e1115">
+<title>لوحة المالك · آكل الكلمات</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:560px;margin:auto;padding:16px;background:#f6ebd3;color:#1d1a2b}
-input,button{font:inherit;padding:10px;margin:4px 2px;border:1px solid #8d7a55;border-radius:8px}
-input:not([type=checkbox]){width:100%;box-sizing:border-box}
-button{background:#fff;cursor:pointer}
-section{background:#fff;border-radius:12px;padding:12px;margin:10px 0}
-label{display:inline-block;margin:6px 12px 6px 0}
-#msg{font-weight:600;position:sticky;top:0;background:#f6ebd3;padding:6px 0}
-section.locked{background:#ffe1dc;border:2px solid #9c2c27}
+/* Owner panel, same look as the Mafia game panel: phone first, Arabic RTL, dark with gold. */
+@font-face{font-family:Readex;font-weight:400;font-display:swap;src:url(/fonts/readex-pro-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Readex;font-weight:600;font-display:swap;src:url(/fonts/readex-pro-arabic-600-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Readex;font-weight:400;font-display:swap;src:url(/fonts/readex-pro-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:Readex;font-weight:600;font-display:swap;src:url(/fonts/readex-pro-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+:root{color-scheme:dark;--bg:#0e1115;--s1:#151a20;--s2:#1b2129;--ln:#262e37;--ln2:#323c47;--ink:#ece6d8;--dim:#98a2ad;--g:#e2b04a;--g2:#ffd978;--r:#ff7b73;--rbg:#3a1714;--ok:#5fd3a0;--okbg:#10291f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{background:var(--bg)}
+body{font:15px/1.6 Readex,system-ui,sans-serif;color:var(--ink);margin:0 auto;max-width:760px;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+h2{font-size:20px;margin:18px 0 8px}h3{font-size:16px;margin:0 0 8px;color:var(--g2)}p{margin:6px 0}.dim{color:var(--dim)}.bad{color:var(--r)}
+input,button{font:inherit;color:var(--ink)}
+input{width:100%;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid var(--ln2);background:var(--bg)}
+button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--ln2);background:var(--s2);font-weight:600;cursor:pointer}
+button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--g);border-color:var(--g);color:#1d1404}.del{background:var(--rbg);border-color:#7a2a24;color:#ffd2ce}.okb{background:var(--okbg);border-color:#1f6b4b;color:#bff3db}.ghost{background:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--ln)}
+.mk{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--g);color:#1d1404;font-weight:600;font-size:20px}
+.brand{display:flex;flex-direction:column;line-height:1.25;flex:1;min-width:0}.brand b{font-size:16px}.brand small{color:var(--dim);font-size:12px}
+.top button{min-height:38px;padding:6px 12px;font-size:13px}
+.card{border:1px solid var(--ln);border-radius:14px;padding:14px;margin:10px 0;background:var(--s1)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ln);border-radius:14px;background:var(--s1);overflow:hidden;margin:12px 0}
+.kpi div{padding:10px 8px;text-align:center;border-inline-end:1px solid var(--ln)}.kpi div:last-child{border:0}.kpi small{display:block;color:var(--dim);font-size:12px}.kpi b{font-size:24px;font-weight:400}.kpi b.lead{color:var(--g2)}
+.list{border:1px solid var(--ln);border-radius:14px;background:var(--s1);overflow:hidden;margin-top:10px}
+.it{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:8px 12px;border:0;border-top:1px solid var(--ln);border-radius:0;background:none;text-align:start;font-weight:400}.it:first-child{border-top:0}
+.it:active{background:var(--s2)}.it .tx{flex:1;min-width:0}.it .l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.it .l1 b{direction:ltr;unicode-bidi:isolate}.it .l2{color:var(--dim);font-size:13px}
+.av{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:600;color:#10161c;background:hsl(var(--h),45%,62%);font-size:17px;text-transform:uppercase}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--ln2);color:var(--dim);white-space:nowrap}
+.pill.g{color:var(--g2);border-color:#6b5320}.pill.k{color:#bff3db;border-color:#1f6b4b;background:var(--okbg)}.pill.r{color:#ffb4ae;border-color:#6b2b26;background:var(--rbg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips button{min-height:40px;padding:4px 14px}.chips button.on{background:var(--g);border-color:var(--g);color:#1d1404}
+.lbl{display:block;margin:10px 0 4px;color:var(--dim);font-size:13px}.empty{padding:22px 12px;text-align:center;color:var(--dim)}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(5,8,11,.72);display:grid;place-items:center;padding:16px}
+.dlg{width:100%;max-width:400px;max-height:90vh;overflow:auto;background:var(--s1);border:1px solid var(--ln2);border-radius:18px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.dlg .row button{flex:1}.code{font:600 16px monospace;direction:ltr;unicode-bidi:isolate;color:var(--g2);overflow-wrap:anywhere}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+#toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));inset-inline:16px;margin:auto;max-width:420px;padding:10px 14px;border-radius:12px;background:#203328;border:1px solid #2f6b4f;color:#d6f6e6;text-align:center;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:30}
+#toast.on{opacity:1;transform:none}#toast.err{background:var(--rbg);border-color:#7a2a24;color:#ffd2ce}
+#login{max-width:420px;margin:40px auto}#login .mk{width:56px;height:56px;font-size:30px;margin:0 auto 10px;border-radius:16px}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
 <body>
-<h1>Admin</h1>
-<p id="msg" role="status"></p>
-<form id="enter"><input id="adminpass" type="password" placeholder="Admin password" aria-label="Admin password"><button>Log in</button></form>
-<div id="panel" hidden>
-  <section>
-    <h2>New account</h2>
-    <form id="create">
-      <input id="name" placeholder="Nickname (not a full name)" aria-label="Nickname" autocapitalize="off" autocomplete="off">
-      <input id="pass" placeholder="Password, 6 characters or more" aria-label="Password" autocomplete="off">
-      <label><input type="checkbox" id="grade7"> Grade 7</label><label><input type="checkbox" id="grade8"> Grade 8</label><label><input type="checkbox" id="grade9"> Grade 9</label><label><input type="checkbox" id="online"> Online (needs a grade)</label>
-      <button>Create account</button>
-    </form>
-  </section>
-  <div id="list"></div>
+<header class="top"><span class="mk" aria-hidden="true">آ</span><div class="brand"><b>لوحة المالك</b><small>آكل الكلمات · Word Eater</small></div><button id="out" class="ghost" hidden>خروج</button></header>
+<div id="login" class="card">
+  <div class="mk" aria-hidden="true">آ</div>
+  <h2 style="text-align:center;margin-top:0">دخول المالك</h2>
+  <p class="dim" style="text-align:center">أدخل كلمة مرور المشرف · Admin password</p>
+  <form id="enter"><input id="adminpass" type="password" autocomplete="current-password" placeholder="••••••••" dir="ltr" aria-label="Admin password"><button class="pri" style="width:100%;margin-top:10px">دخول</button></form>
+  <p id="msg" class="bad" role="alert" style="text-align:center"></p>
 </div>
+<div id="panel" hidden>
+  <div class="kpi" id="kpi"></div>
+  <div class="row"><input id="find" placeholder="ابحث عن حساب…" aria-label="Search accounts" dir="ltr"><button class="pri" id="add">＋ حساب جديد</button></div>
+  <div class="list" id="list"></div>
+</div>
+<div id="toast" role="status"></div>
 <script src="/admin.js"></script>
 </body>
 </html>

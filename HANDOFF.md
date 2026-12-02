@@ -36,6 +36,9 @@ Payment happens in person at school (no online payment). The owner says parent a
 - Rooms have two modes, chosen by the room owner: everyone alone, or two teams (blue and red). Teams must be equal to start (1v1, 2v2, 3v3). Team points are stored on the room.
 - The word list is complete at 28; the earlier "40 words" was a mistake.
 
+## Later ideas (owner, 2026-12-02)
+Build lists from the real English school book, because many students struggle with it. Needs the book pages or word lists from the owner.
+
 ## Odd One (added 2026-12-02)
 "Find the odd one out" (اعثر على الدخيل), a school face-off round the owner remembered: tap-only, 10 rounds, Pro. Three words share a topic (4 topic lists for Grade 7 live in the game code), a word type, or a letter rule; one does not. Grade 9 has no topic lists yet, so it only gets type and letter rounds.
 

@@ -87,6 +87,10 @@ function createApp(env, options = {}) {
       adminSessions.set(sha(session), Date.now() + 3600000);
       return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': cookie('admin', session, 3600) });
     }
+    if (url === '/api/admin/logout') {
+      adminSessions.delete(sha(cookies(req).admin || ''));
+      return send(res, 200, { ok: true }, 'application/json', { 'Set-Cookie': cookie('admin', '', 0) });
+    }
     if (!url.startsWith('/api/admin/')) return send(res, 404, { error: 'Not found' });
     if (!isAdmin(req)) return send(res, 401, { error: 'Log in as admin.' });
     const name = String(body.name || '').trim().toLowerCase();
