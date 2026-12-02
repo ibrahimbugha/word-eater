@@ -44,4 +44,12 @@ function pageFor(access) {
     .replace('</body>', '<script src="/shop.js"></script>\n</body>');
 }
 
-module.exports = { ROOT, WORDS, match, pageFor };
+const GRADES = ['7', '8', '9'];
+// accounts made before grades existed bought the only list there was, Grade 9
+const gradesOf = u => {
+  if (!u || !u.full_game) return [];
+  const g = String(u.grades || '').split(',').filter(x => GRADES.includes(x)).sort();
+  return g.length ? g : ['9'];
+};
+
+module.exports = { ROOT, WORDS, match, pageFor, GRADES, gradesOf };

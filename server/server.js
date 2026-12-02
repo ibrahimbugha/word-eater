@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const makeDb = require('./db');
-const { ROOT, pageFor } = require('./game');
+const { ROOT, pageFor, GRADES, gradesOf } = require('./game');
 const online = require('./online');
 
 function createApp(env, options = {}) {
@@ -43,9 +43,6 @@ function createApp(env, options = {}) {
     const u = await db.bySession(sha(c.session));
     return u && u.active && u.device === sha(c.device) ? u : null;
   };
-  const GRADES = ['7', '8', '9'];
-  // accounts made before grades existed bought the only list there was, Grade 9
-  const gradesOf = u => !u || !u.full_game ? [] : (String(u.grades || '').split(',').filter(g => GRADES.includes(g)).sort().length ? String(u.grades).split(',').filter(g => GRADES.includes(g)).sort() : ['9']);
   const accessOf = u => ({ user: u ? u.name : null, full: gradesOf(u).length > 0, grades: gradesOf(u), online: !!(u && gradesOf(u).length && u.online) });
   const adminSessions = new Map();
   const isAdmin = req => adminSessions.get(sha(cookies(req).admin || '')) > Date.now();

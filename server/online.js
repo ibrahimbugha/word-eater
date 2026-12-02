@@ -1,7 +1,7 @@
 // Online match for 2 to 6 players. The server picks the questions, checks answers and decides who was first.
 const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
-const { WORDS, match } = require('./game');
+const { WORDS, match, gradesOf } = require('./game');
 
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function scramble(word) {
@@ -107,7 +107,9 @@ module.exports = function online(server, userFor, options = {}) {
       if (m.type === 'create' && !ws.room) {
         let code;
         do code = String(crypto.randomInt(100000, 1000000)); while (rooms.has(code));
-        const room = { code, players: [ws], teams: false, points: [0, 0], started: false, i: 0, open: false, questions: shuffle(WORDS).slice(0, COUNT) };
+        // a room plays one grade: the one the owner picked, if the owner has it
+        const mine = gradesOf(user), grade = mine.includes(String(m.grade)) ? String(m.grade) : mine[mine.length - 1];
+        const room = { code, grade, players: [ws], teams: false, points: [0, 0], started: false, i: 0, open: false, questions: shuffle(WORDS.filter(w => w.g === grade)).slice(0, COUNT) };
         room.timer = setTimeout(() => close(room, 'Nobody started the game. Make a new room.'), 10 * 60 * 1000);
         ws.score = 0; ws.team = 0; ws.room = room; rooms.set(code, room);
         waiting(room);
@@ -115,6 +117,7 @@ module.exports = function online(server, userFor, options = {}) {
         const room = rooms.get(String(m.code));
         if (!room || room.started) return send(ws, { type: 'error', text: 'No open room has that code.' });
         if (room.players.length >= MAX) return send(ws, { type: 'error', text: 'That room is full.' });
+        if (!gradesOf(user).includes(room.grade)) return send(ws, { type: 'error', text: 'This room plays a grade you do not own.' });
         if (room.players.some(p => p.user === ws.user)) return send(ws, { type: 'error', text: 'Each player needs their own account.' });
         ws.score = 0; ws.team = smaller(room); ws.room = room; room.players.push(ws);
         waiting(room);

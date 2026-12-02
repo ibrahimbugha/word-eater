@@ -13,6 +13,7 @@
   Object.assign(TITLES, { Prices: ['النسخة برو ⭐', 'Pro version ⭐'], Login: ['تسجيل الدخول', 'Log in'], Online: ['اللعب أونلاين', 'Play online'] });
   // the server answers in English; this shows the same message in Arabic
   const SERVER_AR = {
+    'This room plays a grade you do not own.': 'هذه الغرفة تلعب بصف لم تشتره.',
     'Accounts are not open yet. You can play the free demo.': 'الحسابات لم تفتح بعد. يمكنك لعب النسخة المجانية.',
     'Too many tries. Wait 10 minutes.': 'محاولات كثيرة. انتظر 10 دقائق.',
     'The name or password is wrong.': 'الاسم أو كلمة السر غير صحيحة.',
@@ -176,7 +177,7 @@
     };
     show(`<div class="card"><p>${T('واحد ينشئ غرفة، والبقية يكتبون رمزها. من 2 إلى 6 لاعبين.', 'One player makes a room. The others type its code. 2 to 6 players.')}</p><button class="go" id="make" disabled>${T('أنشئ غرفة', 'Make a room')}</button></div>
       <form id="join"><input id="code" aria-label="${T('رمز الغرفة', 'Room code')}" placeholder="${T('رمز الغرفة', 'Room code')}" inputmode="numeric" maxlength="6"><button class="go" id="jb" disabled>${T('ادخل الغرفة', 'Join room')}</button></form><p id="note" role="status">${T('جارٍ الاتصال…', 'Connecting…')}</p>`);
-    el('make').onclick = () => tell({ type: 'create' });
+    el('make').onclick = () => tell({ type: 'create', grade: typeof curGrade === 'string' ? curGrade : '' });
     el('join').onsubmit = e => { e.preventDefault(); tell({ type: 'join', code: el('code').value.trim() }); };
     const ws = socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/online');
     ws.onopen = () => { el('make').disabled = el('jb').disabled = false; note(''); };

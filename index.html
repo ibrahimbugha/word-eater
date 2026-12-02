@@ -146,7 +146,52 @@ Footsteps|خطوات|👣|6|noun|9
 Specifically|بشكل محدد|🎯|6|adverb|9
 Graduated|متخرج|🎓|6|adjective|9
 Instrument|آلة موسيقية|🎸🎹|6|noun|9
-Performance|أداء / عمل|🎭👏|6|noun|9`.split('\n').map(l => { const [en, ar, pic, u, pos, g] = l.split('|'); return { en, ar, pic, u, pos, g }; });
+Performance|أداء / عمل|🎭👏|6|noun|9
+Cream|قشطة|🍦🥛|4|noun|7
+Sugar|سكر|🍬|4|noun|7
+Salt|ملح|🧂|4|noun|7
+Pour|يصب|🥛⬇️|4|verb|7
+Plastic Bags|أكياس بلاستيكية|🛍️|4|noun|7
+Mixture|خليط|🥣|4|noun|7
+Open|مفتوح|🔓|4|adjective/verb|7
+Closed|مغلق|🔒|4|adjective|7
+Freezer|مجمد|🧊|4|noun|7
+Coffee|قهوة|☕|4|noun|7
+Tea|شاي|🍵|4|noun|7
+Salad|سلطة|🥗|4|noun|7
+Fruit|فواكه|🍎🍌|4|noun|7
+Vegetables|خضروات|🥕🥦|4|noun|7
+Pasta|معكرونة|🍝|4|noun|7
+Travel|يسافر|🧳|5|verb|7
+Communication|تواصل|💬🤝|5|noun|7
+Airplane|طائرة|✈️|5|noun|7
+News|أخبار|📰|5|noun|7
+Letter|رسالة|✉️|5|noun|7
+Text Message|رسالة نصية|📱💬|5|noun|7
+E-mail|بريد إلكتروني|📧|5|noun|7
+Radio|مذياع|📻|5|noun|7
+Internet|الإنترنت|🌐|5|noun|7
+Boat|قارب|⛵|5|noun|7
+Bus|حافلة|🚌|5|noun|7
+Motorcycle|دراجة نارية|🏍️|5|noun|7
+Cable Car|عربة للتلفريك|🚠|5|noun|7
+Truck|شاحنة|🚚|5|noun|7
+Horse|حصان|🐴|5|noun|7
+Arrive|يصل|🛬|6|verb|7
+Ask|يسأل|❓🙋|6|verb|7
+Check|يتحقق / يفحص|✅🔍|6|verb/noun|7
+Enter|يدخل|🚪➡️|6|verb|7
+Poor|فقير|🥺💸|6|adjective|7
+Crowded|مزدحم|👥👥👥|6|adjective|7
+Clerk|موظف|🧑‍💼|6|noun|7
+Visit|يزور|🏠👋|6|verb|7
+Sick|مريض|🤒|6|adjective|7
+Couch|أريكة|🛋️|6|noun|7
+Chair|كرسي|🪑|6|noun|7
+Lamp|مصباح|💡|6|noun|7
+Clock|ساعة|🕐|6|noun|7
+Bathtub|حوض الاستحمام|🛁|6|noun|7
+Sink|حوض الغسيل|🚰|6|noun|7`.split('\n').map(l => { const [en, ar, pic, u, pos, g] = l.split('|'); return { en, ar, pic, u, pos, g }; });
 // grades: the paid page only holds the grades the account owns; one grade is on screen at a time
 const GRADES = [...new Set(WORDS.map(w => w.g))].sort();
 let curGrade = GRADES[GRADES.length - 1];
@@ -202,7 +247,52 @@ const SENTENCE = {
  "Instrument": "The oud is a musical ___.",
  "Specifically": "I made this ___ for my class.",
  "Performance": "The team gave a great ___.",
- "Footsteps": "He followed in his father's ___."
+ "Footsteps": "He followed in his father's ___.",
+ "Cream": "She put ___ on the cake.",
+ "Sugar": "I take my tea with ___.",
+ "Salt": "Please pass me the ___.",
+ "Pour": "Can you ___ some water into my cup?",
+ "Plastic Bags": "Please do not throw ___ in the sea.",
+ "Mixture": "Mix the eggs and milk to make a ___.",
+ "Open": "The shop is ___ until nine o'clock.",
+ "Closed": "The bank is ___ on Fridays.",
+ "Freezer": "The ice cream is in the ___.",
+ "Coffee": "My father drinks ___ every morning.",
+ "Tea": "Would you like a cup of ___?",
+ "Salad": "I ate a ___ with my lunch.",
+ "Fruit": "An apple is a kind of ___.",
+ "Vegetables": "Carrots and potatoes are ___.",
+ "Pasta": "We had ___ for dinner.",
+ "Travel": "I like to ___ with my family in summer.",
+ "Communication": "Good ___ helps friends understand each other.",
+ "Airplane": "The ___ landed at the airport.",
+ "News": "I watch the ___ every evening.",
+ "Letter": "She wrote a ___ to her friend.",
+ "Text Message": "I sent my mother a ___.",
+ "E-mail": "He wrote an ___ to his teacher.",
+ "Radio": "My grandfather listens to the ___.",
+ "Internet": "I looked it up on the ___.",
+ "Boat": "The fisherman went out on a ___.",
+ "Bus": "I go to school by ___.",
+ "Motorcycle": "He rides a ___ to work.",
+ "Cable Car": "We took a ___ up the mountain.",
+ "Truck": "A big ___ carries the goods.",
+ "Horse": "She learned to ride a ___.",
+ "Arrive": "The train will ___ at six.",
+ "Ask": "Raise your hand if you want to ___ a question.",
+ "Check": "Please ___ your answers again.",
+ "Enter": "Knock before you ___ the room.",
+ "Poor": "The ___ family needed help.",
+ "Crowded": "The market was very ___ today.",
+ "Clerk": "The ___ at the shop gave me the bill.",
+ "Visit": "We ___ our grandmother every Friday.",
+ "Sick": "He stayed home because he was ___.",
+ "Couch": "We sat on the ___ and watched TV.",
+ "Chair": "Please sit on the ___.",
+ "Lamp": "Turn on the ___ so I can read.",
+ "Clock": "The ___ on the wall says ten.",
+ "Bathtub": "The baby is in the ___.",
+ "Sink": "Wash your hands in the ___."
 };
 const pool = () => gradeWords().filter(w => !off.has(w.en));
 const MIN = 4; // a game needs at least this many words
@@ -963,7 +1053,7 @@ const GAMES = {
     });
   },
   Unscramble() {
-    typed(w => `${tiles(scramble(w.en))}<div class="dim">${w.en.includes('-') ? T('في الكلمة الأصلية شَرْطة -', 'The real word has a dash') : ''}</div>`);
+    typed(w => `${tiles(scramble(w.en))}<div class="dim">${w.en.includes('-') ? T('في الكلمة الأصلية شَرْطة -', 'The real word has a dash') : w.en.includes(' ') ? T('الجواب كلمتان', 'The answer is two words') : ''}</div>`);
   },
   'Find It'() {
     const targets = shuffle(pool()).slice(0, 6), found = new Set();
