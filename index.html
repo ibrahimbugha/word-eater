@@ -479,7 +479,7 @@ let run = 0; // changes on every screen switch, so old delayed actions are ignor
 const later = (fn, ms) => { const id = run; setTimeout(() => { if (id === run) fn(); }, ms); };
 
 // [Arabic, English]
-const TITLES = { Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], Examples: ['أمثلة القواعد', 'Rule examples'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'], Listen: ['اسمع واختر', 'Listen and pick'], 'Odd One': ['اعثر على الدخيل', 'Find the odd one out'], 'Spot Spelling': ['اكتشف الإملاء الصحيح', 'Spot the spelling'], 'Hard Words': ['كلماتي الصعبة', 'My hard words'], Competition: ['مسابقة تدريبية', 'Practice competition'] };
+const TITLES = { Grammar: ['القواعد: المحدِّدات', 'Grammar: Determiners'], Learn: ['تعلّم', 'Learn'], Match: ['مواجهة', 'Challenge'], Flashcards: ['البطاقات', 'Flashcards'], Unscramble: ['رتّب الحروف', 'Shuffled letters'], 'Find It': ['صيد الصور', 'Photo hunt'], 'Word Hunt': ['قاعدة الكلمات', 'Word rules'], Examples: ['أمثلة القواعد', 'Rule examples'], 'Silent Mode': ['تمثيل صامت', 'Silent acting'], List: ['قائمة الكلمات', 'Word list'], Teacher: ['المعلّم (تجريبي)', 'Teacher (beta)'], Listen: ['اسمع واختر', 'Listen and pick'], 'Odd One': ['اعثر على الدخيل', 'Find the odd one out'], 'Spot Spelling': ['اكتشف الإملاء الصحيح', 'Spot the spelling'], 'Hard Words': ['كلماتي الصعبة', 'My hard words'], Competition: ['مسابقة تدريبية', 'Practice competition'] };
 const ABOUT = { 'Spot Spelling': ['🔎', 'اختر الكتابة الصحيحة من أربع كتابات بدون كتابة', 'Pick the right spelling out of four, no typing'], 'Odd One': ['🕵️', 'ثلاث كلمات تجمعها قاعدة وكلمة دخيلة. اعثر عليها', 'Three words share something, one does not. Find it'], Listen: ['🎧', 'اسمع الكلمة ثم اختر بدون كتابة', 'Hear the word, then tap the answer'], Competition: ['🏁', 'كل أنواع المسابقة في جولة واحدة', 'Every round type in one go'], 'Hard Words': ['🎯', 'تمرّن على ما تخطئ فيه', 'Practise what you miss'], Flashcards: ['🃏', 'اقلب البطاقة واختبر نفسك', 'Flip, listen and check yourself'], Unscramble: ['🔤', 'أعد ترتيب حروف الكلمة', 'Put the letters back in order'], 'Find It': ['📸', 'اكتشف الكلمات في الصورة', 'Name the words hiding in a picture'], 'Word Hunt': ['🔎', 'مثل: كلمات تنتهي بحرف E', 'Like “all words that end with E”'], Examples: ['📖', 'احفظها للكتابة السريعة', 'Study them for speed writing'], 'Silent Mode': ['🤫', 'واحد يمثّل والفريق يخمّن', 'One acts, the team guesses'], Teacher: ['🧑‍🏫', 'ميزة تجريبية: يشرح ويصحّح لك', 'Beta: explains and corrects you'] };
 const tiles = text => `<div class="tiles" role="img" style="--n:${text.length}" aria-label="${text}">${[...text].map(c => `<span class="tile" aria-hidden="true">${c}</span>`).join('')}</div>`;
 const go = m => { mode = m; render(); window.scrollTo(0, 0); };
@@ -500,7 +500,7 @@ function render() {
   if (mode) $('back').onclick = () => go(null);
   if (!mode) return home();
   if (mode === 'List') return wordList();
-  if (pool().length < MIN) { show(`<div class="card"><p>${T(`شغّل ${MIN} كلمات على الأقل لتلعب.`, `Turn on at least ${MIN} words to play.`)}</p></div><button class="go" id="open">${T('افتح قائمة الكلمات', 'Open word list')}</button>`); $('open').onclick = () => go('List'); return; }
+  if (mode !== 'Grammar' && pool().length < MIN) { show(`<div class="card"><p>${T(`شغّل ${MIN} كلمات على الأقل لتلعب.`, `Turn on at least ${MIN} words to play.`)}</p></div><button class="go" id="open">${T('افتح قائمة الكلمات', 'Open word list')}</button>`); $('open').onclick = () => go('List'); return; }
   GAMES[mode]();
 }
 const known = () => gradeWords().filter(w => progress[w.en] && progress[w.en].lv === 4).length;
@@ -517,6 +517,7 @@ function home() {
     ${GRADES.length > 1 ? `<div class="chips">${GRADES.map(g => `<button data-g="${g}" aria-pressed="${g === curGrade}">${T('الصف', 'Grade')} ${g}</button>`).join('')}</div>` : ''}
     <div class="myprogress"><span>${T(`⭐ تقدّمك: أتقنت ${known()} من ${gradeWords().length}`, `⭐ Your progress: ${known()} of ${gradeWords().length} mastered`)}</span><progress aria-label="${T('الكلمات المتقنة', 'Mastered words')}" max="${gradeWords().length}" value="${known()}"></progress><span id="streak">${streakLine()}</span></div><div class="menu">
     ${menuButton('Learn', 'c1', '🧠', T(...TITLES.Learn), T('ابدأ من هنا', 'Start here'))}
+    ${curGrade === '9' ? menuButton('Grammar', 'c3', '✏️', T(...TITLES.Grammar), T('الوحدة 4: اختر الكلمة الصحيحة وافهم السبب', 'Unit 4: pick the right word and see why')) : ''}
     ${menuButton('Match', 'c2', '⚔️', T(...TITLES.Match), T('تحدَّ الكمبيوتر أو أصحابك', 'Play against the computer or friends'))}
     <div class="grid">${Object.keys(ABOUT).map((m, i) => menuButton(m, 'g' + i, ABOUT[m][0], T(...TITLES[m]), T(ABOUT[m][1], ABOUT[m][2]))).join('')}
     ${menuButton('List', 'g5', '📋', T(...TITLES.List), T(`${pool().length} من ${gradeWords().length} كلمة مفعّلة`, `${pool().length} of ${gradeWords().length} words are on`))}</div></div>
@@ -851,6 +852,70 @@ function misspell(word) {
 }
 
 const GAMES = {
+  Grammar() {
+    // Unit 4 determiners. [sentence, choices (the first is right), rule]. These are our own sentences.
+    const WHY = {
+      any: ['any: في النفي والسؤال', 'any: negatives and questions'],
+      some: ['some: في الجملة المثبتة', 'some: positive sentences'],
+      many: ['many: مع الأسماء المعدودة الجمع', 'many: plural countable nouns'],
+      much: ['much: مع غير المعدود، غالباً في النفي والسؤال', 'much: uncountable nouns, mostly negatives and questions'],
+      few: ['a few: عدد قليل (معدود)', 'a few: a small number (countable)'],
+      little: ['a little: كمية قليلة (غير معدود)', 'a little: a small amount (uncountable)'],
+      lot: ['a lot of: كثير، مع المعدود وغير المعدود', 'a lot of: countable or uncountable'],
+      poss: ['صفة الملكية تأتي قبل الاسم', 'a possessive goes before a noun'],
+      these: ['these: للجمع القريب', 'these: plural, near'],
+      those: ['those: للجمع البعيد', 'those: plural, far'],
+      the: ['the: لشيء معروف أو وحيد', 'the: something known or the only one'],
+      an: ['an: قبل صوت متحرك', 'an: before a vowel sound']
+    };
+    const QUESTIONS = [
+      ['We don\'t have ___ homework today.', ['any', 'many', 'a few', 'a'], 'any'],
+      ['Is there ___ milk in the fridge?', ['any', 'a', 'many', 'these'], 'any'],
+      ['I bought ___ apples this morning.', ['some', 'any', 'much', 'a'], 'some'],
+      ['How ___ students are in your class?', ['many', 'much', 'any', 'a little'], 'many'],
+      ['There aren\'t ___ chairs in this room.', ['many', 'much', 'a little', 'a'], 'many'],
+      ['How ___ water do you drink every day?', ['much', 'many', 'a few', 'some'], 'much'],
+      ['Hurry up! We don\'t have ___ time.', ['much', 'many', 'a few', 'some'], 'much'],
+      ['Omar has ___ good friends at school.', ['a few', 'a little', 'much', 'a'], 'few'],
+      ['Add ___ salt to the soup.', ['a little', 'a few', 'many', 'a'], 'little'],
+      ['My uncle reads ___ books every year.', ['a lot of', 'much', 'a little', 'any'], 'lot'],
+      ['Lina is looking for ___ keys.', ['her', 'hers', 'she', 'theirs'], 'poss'],
+      ['The boys forgot ___ bags on the bus.', ['their', 'there', 'theirs', 'they'], 'poss'],
+      ['We love ___ new house.', ['our', 'ours', 'us', 'we'], 'poss'],
+      ['___ shoes here in my hand are new.', ['These', 'Those', 'This', 'That'], 'these'],
+      ['Look at ___ stars far away in the sky!', ['those', 'these', 'that', 'this'], 'those'],
+      ['___ moon was very bright last night.', ['The', 'A', 'An', 'Some'], 'the'],
+      ['I saw a film. ___ film was exciting.', ['The', 'A', 'An', 'Any'], 'the'],
+      ['She waited for ___ hour.', ['an', 'a', 'any', 'many'], 'an']
+    ];
+    const ROUNDS = 10;
+    const list = shuffle(QUESTIONS).slice(0, ROUNDS), missed = [];
+    let i = 0, score = 0;
+    const step = () => {
+      if (i >= list.length) {
+        show(`<div class="card"><div class="big" dir="ltr">✏️ ${score}/${list.length}</div></div>${missed.length ? `<p>${T('راجع هذه القواعد:', 'Study these rules:')}</p>${[...new Set(missed)].map(k => `<p><bdi dir="${T('rtl', 'ltr')}">${T(...WHY[k])}</bdi></p>`).join('')}` : ''}<button class="go" id="again">${T('العب مجدداً', 'Play again')}</button>`);
+        $('again').onclick = render; sfx('win'); return;
+      }
+      const [text, choices, key] = list[i];
+      show(`<p class="dim" dir="ltr">${i + 1}/${list.length}</p><div class="card"><div style="font-size:1.4rem" dir="ltr">${text}</div></div><div class="opts" id="o"></div><div id="msg" role="status"></div>`);
+      let done = false;
+      shuffle(choices).forEach(c => {
+        const b = document.createElement('button');
+        b.innerHTML = ltr(c);
+        b.onclick = () => {
+          if (done) return; done = true;
+          const right = c === choices[0];
+          b.className = right ? 'ok' : 'bad';
+          mark(right);
+          if (right) { score++; practised(); } else missed.push(key);
+          $('msg').innerHTML = `<p>${right ? '✅' : `❌ ${T('الصحيح: ', 'Right answer: ')}${ltr(choices[0])}`}</p><p><bdi dir="${T('rtl', 'ltr')}">${T(...WHY[key])}</bdi></p><button class="go" id="n">${T('التالي', 'Next')}</button>`;
+          $('n').onclick = () => { i++; step(); };
+        };
+        $('o').append(b);
+      });
+    };
+    step();
+  },
   'Hard Words'() {
     const list = hardWords();
     if (!list.length) {
